@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import care.smith.top.backend.api.DocumentApiController;
 import care.smith.top.backend.api.nlp.DocumentApiDelegateImpl;
 import care.smith.top.backend.api.nlp.DocumentSelectionExceptionHandler;
+import care.smith.top.backend.configuration.converter.GatheringModeConverter;
 import care.smith.top.backend.service.nlp.DocumentQueryService;
 import care.smith.top.backend.service.nlp.DocumentService;
 import care.smith.top.model.Document;
@@ -24,6 +25,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
+import org.springframework.format.support.DefaultFormattingConversionService;
+import org.springframework.format.support.FormattingConversionService;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,6 +42,9 @@ class DocumentSelectionTest {
 
   @BeforeEach
   void setUp() throws Exception {
+    FormattingConversionService conversionService =
+            new DefaultFormattingConversionService();
+    conversionService.addConverter(new GatheringModeConverter());
     config.setConfigVersion(2);
     config.setId("source");
     config.setIndex(new String[] {"allowed"});
@@ -46,19 +52,21 @@ class DocumentSelectionTest {
     when(root.forIndex(anyString()))
         .thenAnswer(
             invocation -> {
-              IndexSelection.select(config, List.of(invocation.getArgument(0))).singleIndex();
+              String selectedIndex = invocation.getArgument(0, String.class);
+              IndexSelection.select(config, List.of(selectedIndex)).singleIndex();
               return scoped;
             });
     when(scoped.getAllDocumentsPaged(anyInt(), anyBoolean())).thenReturn(Page.empty());
     mvc =
         MockMvcBuilders.standaloneSetup(new DocumentApiController(delegate))
+            .setConversionService(conversionService)
             .setControllerAdvice(new DocumentSelectionExceptionHandler())
             .build();
   }
 
   @Test
   void requiresIndexEvenForOneChoice() throws Exception {
-    mvc.perform(get("/document").param("dataSource", "source"))
+    mvc.perform(get("/api/document").param("dataSource", "source"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value(400));
     verifyNoInteractions(root);
@@ -67,7 +75,7 @@ class DocumentSelectionTest {
   @Test
   void rejectsBlankListAndDisallowedSelections() throws Exception {
     for (String index : List.of("", " ", "allowed,other", "[allowed]", "other")) {
-      mvc.perform(get("/document").param("dataSource", "source").param("index", index))
+      mvc.perform(get("/api/document").param("dataSource", "source").param("index", index))
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value(400));
     }
@@ -79,7 +87,7 @@ class DocumentSelectionTest {
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.addParameter("index", "allowed", "allowed");
     ReflectionTestUtils.setField(delegate, "request", request);
-    mvc.perform(get("/document").param("dataSource", "source").param("index", "allowed", "allowed"))
+    mvc.perform(get("/api/document").param("dataSource", "source").param("index", "allowed", "allowed"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value(400));
     verifyNoInteractions(root);
@@ -87,7 +95,7 @@ class DocumentSelectionTest {
 
   @Test
   void explicitChoiceUsesScopedAdapterWithoutChangingConfiguration() throws Exception {
-    mvc.perform(get("/document").param("dataSource", "source").param("index", "allowed"))
+    mvc.perform(get("/api/document").param("dataSource", "source").param("index", "allowed"))
         .andExpect(status().isOk());
     verify(scoped).getAllDocumentsPaged(0, true);
     verify(root, never()).getAllDocumentsPaged(anyInt(), anyBoolean());
