@@ -123,6 +123,7 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
     DocumentNodeEntity d2 = new DocumentNodeEntity("d2", "Document 2");
 
     TextAdapter adapter = mock(TextAdapter.class);
+    when(adapter.forIndex(anyString())).thenReturn(adapter);
     when(adapter.getDocumentById(eq("d1"), anyBoolean()))
         .thenReturn(Optional.of(documents1.stream().findFirst().orElseGet(Document::new)));
     when(adapter.getDocumentById(eq("d2"), anyBoolean()))

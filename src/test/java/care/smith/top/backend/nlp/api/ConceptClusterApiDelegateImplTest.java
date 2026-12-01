@@ -65,7 +65,8 @@ class ConceptClusterApiDelegateImplTest extends AbstractNLPTest {
         Set.copyOf(
             Objects.requireNonNull(
                     conceptClusterApi
-                        .getConceptClusterByDocumentId("d2", exampleDatasource, null, 0)
+                        .getConceptClusterByDocumentId(
+                            "d2", exampleDatasource, "index", null, exampleDatasource, 0)
                         .getBody())
                 .getContent()));
   }

@@ -8,17 +8,20 @@ import care.smith.top.backend.service.nlp.ConceptGraphsService;
 import care.smith.top.backend.service.nlp.DocumentQueryService;
 import care.smith.top.model.*;
 import care.smith.top.top_document_query.adapter.config.TextAdapterConfig;
+import care.smith.top.top_document_query.concept_graphs_api.model.FreshZipInput;
+import care.smith.top.top_document_query.concept_graphs_api.model.PipelineMultipartConfigurations;
+import care.smith.top.top_document_query.concept_graphs_api.model.ServerInputBinding;
 import jakarta.annotation.Nonnull;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.tuple.Pair;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,7 +39,7 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
   @Autowired private ConceptClusterService conceptClusterService;
   @Autowired private DocumentQueryService documentQueryService;
 
-  @Value("top.documents.default-adapter")
+  @Value("${top.documents.default-adapter:#{null}}")
   private String defaultDataSourceId;
 
   @Override
@@ -117,53 +120,62 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
   @Override
   @PreAuthorize("hasRole('ADMIN')")
   public ResponseEntity<PipelineResponse> startConceptGraphPipelineWithJson(
-      String conceptPipelineConfigRequest) {
+      String index, String body, String dataSource) {
     PipelineResponse pipelineResponse;
-    // ToDo: Attention! skip_present & return_statistics need to be put into the json as well (so
-    // it's not the same json as from concept-graphs-api)
-    JSONObject request = new JSONObject(conceptPipelineConfigRequest.replace("\\", ""));
+    JSONObject request;
     HashMap<String, String> requestParams =
-        new HashMap<>(
-            Map.of(
-                "name", "default",
-                "language", "en"));
+        new HashMap<>(Map.of("name", "default", "language", "en"));
     HashMap<String, Boolean> queryArgs =
-        new HashMap<>(
-            Map.of(
-                "skip_present", true,
-                "return_statistics", false));
-    List<String> keyList = List.of("name", "language", "skip_present", "return_statistics");
-    for (String key : keyList) {
-      key = key.toLowerCase();
-      if (!request.has(key)) continue;
-      if (List.of("name", "language").contains(key)) {
-        requestParams.put(key, request.getString(key));
-      } else if (List.of("skip_present", "return_statistics").contains(key)) {
-        queryArgs.put(key, request.getBoolean(key));
-        request.remove(key);
+        new HashMap<>(Map.of("skip_present", true, "return_statistics", false));
+    try {
+      request = new JSONObject(body);
+      if (hasReservedInput(request)) {
+        return badRequest(
+            "'input' and 'config.input' are reserved for the trusted input binding.", "default");
       }
+      if (request.has("config") && request.optJSONObject("config") == null) {
+        return badRequest("'config' must be a JSON object.", "default");
+      }
+      if (request.has("dataSourceId")) {
+        return badRequest(
+            "'dataSourceId' is reserved; use the dataSource request parameter.", "default");
+      }
+      for (String key : List.of("name", "language", "skip_present", "return_statistics")) {
+        if (!request.has(key)) continue;
+        if (List.of("name", "language").contains(key)) {
+          requestParams.put(key, request.getString(key));
+        } else {
+          queryArgs.put(key, request.getBoolean(key));
+          request.remove(key);
+        }
+      }
+    } catch (JSONException | ClassCastException | NullPointerException e) {
+      return badRequest(
+          "The pipeline configuration must contain valid JSON field types.", "default");
     }
 
-    AtomicReference<JSONObject> documentServerConfig = new AtomicReference<>();
-    AtomicReference<JSONObject> vectorStoreServerConfig = new AtomicReference<>();
-    AtomicReference<JSONObject> cgApiConfig = new AtomicReference<>();
-    documentQueryService
-        .getTextAdapterConfig(
-            Objects.toString(
-                !Objects.equals(requestParams.get("name"), "default")
-                    ? requestParams.get("name")
-                    : null,
-                defaultDataSourceId))
-        .ifPresent(
-            textAdapterConfig -> {
-              documentServerConfig.set(
-                  new JSONObject(createDocumentServerConfigMap(textAdapterConfig)));
-              vectorStoreServerConfig.set(
-                  new JSONObject(createVectorStoreServerMap(textAdapterConfig)));
-              cgApiConfig.set(new JSONObject(createCgServerMap(textAdapterConfig)));
-            });
-    request.put("document_server", documentServerConfig.get());
-    request.put("vectorstore_server", vectorStoreServerConfig.get());
+    String selectedDataSourceId = dataSource != null ? dataSource : defaultDataSourceId;
+    Optional<TextAdapterConfig> selectedAdapter =
+        documentQueryService.getTextAdapterConfig(selectedDataSourceId);
+    if (selectedAdapter.isEmpty()) {
+      return badRequest("No configured document server matches 'dataSourceId'.", "default");
+    }
+    TextAdapterConfig textAdapterConfig = selectedAdapter.get();
+    Optional<ServerInputBinding> input = serverInputBinding(textAdapterConfig);
+    if (input.isEmpty()) {
+      return badRequest(singleIndexError(), "default");
+    }
+    if (!input.get().index().equals(index)) {
+      return badRequest("The requested index does not match the trusted adapter index.", "default");
+    }
+
+    JSONObject documentServerConfig =
+        new JSONObject(createDocumentServerConfigMap(textAdapterConfig, input.get().index()));
+    JSONObject vectorStoreServerConfig =
+        new JSONObject(createVectorStoreServerMap(textAdapterConfig));
+    JSONObject cgApiConfig = new JSONObject(createCgServerMap(textAdapterConfig));
+    request.put("document_server", documentServerConfig);
+    request.put("vectorstore_server", vectorStoreServerConfig);
 
     @Nonnull String processName = Objects.requireNonNullElse(requestParams.get("name"), "default");
 
@@ -174,7 +186,8 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
             queryArgs.get("skip_present"),
             queryArgs.get("return_statistics"),
             request,
-            cgApiConfig.get());
+            input.get(),
+            cgApiConfig);
     if (Objects.requireNonNull(pipelineResponse.getStatus())
         .equals(PipelineResponseStatus.FAILED)) {
       return ResponseEntity.of(Optional.of(pipelineResponse));
@@ -187,6 +200,7 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
   public ResponseEntity<PipelineResponse> startConceptGraphPipeline(
       String pipelineId,
       String dataSourceId,
+      String index,
       Boolean skipPresent,
       Boolean returnStatistics,
       String language,
@@ -198,17 +212,40 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
       MultipartFile graphConfig) {
     @Nonnull
     String finalPipelineId = Objects.requireNonNullElse(stringConformity(pipelineId), "default");
-    if (data == null && dataSourceId == null && defaultDataSourceId == null) {
-      return ResponseEntity.badRequest()
-          .body(
-              new PipelineResponse()
-                  .pipelineId(finalPipelineId)
-                  .response(
-                      "Neither 'data' nor configuration for a document server ('dataSourceId') were"
-                          + " provided. There also seems no default document server to be"
-                          + " available. One of either is needed.")
-                  .status(PipelineResponseStatus.FAILED));
+    boolean serverSelected = dataSourceId != null || defaultDataSourceId != null;
+    if (data != null && (serverSelected || index != null)) {
+      return badRequest(
+          "A ZIP upload cannot be combined with an index or an explicit/default document server.",
+          finalPipelineId);
     }
+    if (data == null && !serverSelected) {
+      return badRequest(
+          "Neither 'data' nor configuration for a document server ('dataSourceId') were provided.",
+          finalPipelineId);
+    }
+
+    TextAdapterConfig textAdapterConfig = null;
+    ServerInputBinding serverInput = null;
+    if (data == null) {
+      Optional<TextAdapterConfig> selectedAdapter =
+          documentQueryService.getTextAdapterConfig(
+              dataSourceId != null ? dataSourceId : defaultDataSourceId);
+      if (selectedAdapter.isEmpty()) {
+        return badRequest(
+            "No configured document server matches 'dataSourceId'.", finalPipelineId);
+      }
+      textAdapterConfig = selectedAdapter.get();
+      Optional<ServerInputBinding> binding = serverInputBinding(textAdapterConfig);
+      if (binding.isEmpty()) {
+        return badRequest(singleIndexError(), finalPipelineId);
+      }
+      serverInput = binding.get();
+      if (index != null && !index.equals(serverInput.index())) {
+        return badRequest(
+            "The requested index does not match the trusted adapter index.", finalPipelineId);
+      }
+    }
+
     Map<String, File> configMap =
         Stream.of(
                 Pair.of(ConceptGraphPipelineStepsEnum.DATA.getValue(), dataConfig),
@@ -227,52 +264,59 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
                       }
                     }));
 
-    documentQueryService
-        .getTextAdapterConfig(Objects.toString(dataSourceId, defaultDataSourceId))
-        .ifPresent(
-            textAdapterConfig -> {
-              List<String> lines =
-                  createServerConfigLines(textAdapterConfig, this::createDocumentServerConfigMap);
-              File tempFile = null;
-              // If data is not provided via text files a document server will be used
-              if (data == null) {
-                try {
-                  tempFile = File.createTempFile("tmp-", "-document_server_config");
-                  Files.write(tempFile.toPath(), lines);
-                  tempFile.deleteOnExit();
-                } catch (IOException e) {
-                  LOGGER.severe(
-                      "Couldn't create temporary file to send to the concept graphs api as a"
-                          + " document_server_config.");
-                }
-                configMap.put("document_server", tempFile);
-              }
-              // read and store infos for the vector store server
-              try {
-                File tempFileVectorStore =
-                    File.createTempFile("tmp-", "-vector_store_server_config");
-                Files.write(
-                    tempFileVectorStore.toPath(),
-                    createServerConfigLines(textAdapterConfig, this::createVectorStoreServerMap));
-                tempFileVectorStore.deleteOnExit();
-                configMap.put("vectorstore_server", tempFileVectorStore);
-              } catch (IOException e) {
-                LOGGER.severe(
-                    "Couldn't create temporary file to send to the concept graphs api as a"
-                        + " vector_store_server_config.");
-              }
-            });
+    File documentServerConfiguration = null;
+    String serverIndex = serverInput == null ? null : serverInput.index();
+    if (textAdapterConfig != null) {
+      try {
+        documentServerConfiguration = File.createTempFile("tmp-", "-document_server_config");
+        Files.write(
+            documentServerConfiguration.toPath(),
+            createServerConfigLines(
+                textAdapterConfig,
+                config -> createDocumentServerConfigMap(config, serverIndex)));
+        documentServerConfiguration.deleteOnExit();
+
+        File vectorStoreConfiguration =
+            File.createTempFile("tmp-", "-vector_store_server_config");
+        Files.write(
+            vectorStoreConfiguration.toPath(),
+            createServerConfigLines(textAdapterConfig, this::createVectorStoreServerMap));
+        vectorStoreConfiguration.deleteOnExit();
+        configMap.put("vectorstore_server", vectorStoreConfiguration);
+      } catch (IOException e) {
+        throw new RuntimeException(e);
+      }
+    }
 
     try {
+      PipelineMultipartConfigurations configurations =
+          new PipelineMultipartConfigurations(
+              configMap.get("vectorstore_server"),
+              configMap.get(ConceptGraphPipelineStepsEnum.DATA.getValue()),
+              configMap.get(ConceptGraphPipelineStepsEnum.EMBEDDING.getValue()),
+              configMap.get(ConceptGraphPipelineStepsEnum.CLUSTERING.getValue()),
+              configMap.get(ConceptGraphPipelineStepsEnum.GRAPH.getValue()));
+      File labelsFile = labels != null ? labels.getResource().getFile() : null;
       PipelineResponse pipelineResponse =
-          conceptGraphsService.initPipeline(
-              data != null ? data.getResource().getFile() : null,
-              labels != null ? labels.getResource().getFile() : null,
-              configMap,
-              finalPipelineId,
-              language,
-              skipPresent,
-              returnStatistics);
+          data == null
+              ? conceptGraphsService.initPipeline(
+                  serverInput,
+                  documentServerConfiguration,
+                  configurations,
+                  labelsFile,
+                  finalPipelineId,
+                  language,
+                  skipPresent,
+                  returnStatistics)
+              : conceptGraphsService.initPipeline(
+                  new FreshZipInput(),
+                  data.getResource().getFile(),
+                  configurations,
+                  labelsFile,
+                  finalPipelineId,
+                  language,
+                  skipPresent,
+                  returnStatistics);
       if (Objects.equals(pipelineResponse.getStatus(), PipelineResponseStatus.FAILED)) {
         return ResponseEntity.of(Optional.of(pipelineResponse));
       }
@@ -327,14 +371,14 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
     return configMap;
   }
 
-  private Map<String, String> createDocumentServerConfigMap(TextAdapterConfig textAdapterConfig) {
-    // ToDO: index right now in the concept graphs api only supports one value
+  private Map<String, String> createDocumentServerConfigMap(
+      TextAdapterConfig textAdapterConfig, String index) {
     Map<String, String> configMap =
         new HashMap<>(
             Map.of(
                 "url", textAdapterConfig.getConnection().getUrl(),
                 "port", textAdapterConfig.getConnection().getPort(),
-                "index", Arrays.stream(textAdapterConfig.getIndex()).findFirst().orElseThrow(),
+                "index", index,
                 "size", String.valueOf(textAdapterConfig.getBatchSize()),
                 "label_key", textAdapterConfig.getLabelKey(),
                 "other_id", textAdapterConfig.getOtherId()));
@@ -349,6 +393,37 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
               .collect(Collectors.joining(", ", "{", "}")));
     }
     return configMap;
+  }
+
+  private Optional<ServerInputBinding> serverInputBinding(TextAdapterConfig config) {
+    String[] indexes = config.getIndex();
+    if (indexes == null || indexes.length != 1 || indexes[0] == null || indexes[0].isBlank()) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(new ServerInputBinding(config.getId(), indexes[0]));
+    } catch (IllegalArgumentException e) {
+      return Optional.empty();
+    }
+  }
+
+  private boolean hasReservedInput(JSONObject request) {
+    if (request.has("input")) return true;
+    JSONObject config = request.optJSONObject("config");
+    return config != null && config.has("input");
+  }
+
+  private String singleIndexError() {
+    return "The selected document server must configure exactly one nonblank index.";
+  }
+
+  private ResponseEntity<PipelineResponse> badRequest(String message, String pipelineId) {
+    return ResponseEntity.badRequest()
+        .body(
+            new PipelineResponse()
+                .pipelineId(pipelineId)
+                .response(message)
+                .status(PipelineResponseStatus.FAILED));
   }
 
   private List<String> createServerConfigLines(

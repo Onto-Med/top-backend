@@ -64,8 +64,15 @@ public class PhraseApiDelegateImpl implements PhraseApiDelegate {
 
   @Override
   public ResponseEntity<PhrasePage> getPhrasesByDocumentId(
-      String documentId, String dataSource, List<String> include, String text, Integer page) {
-    String corpusId = stringConformity(dataSource);
+      String documentId,
+      String dataSource,
+      String index,
+      List<String> include,
+      String corpusId,
+      String text,
+      Integer page) {
+    String finalDataSource = stringConformity(dataSource);
+    String finalCorpusId = stringConformity(corpusId);
     if ((documentId == null || documentId.trim().isEmpty())
         || (dataSource == null || dataSource.trim().isEmpty())) {
       LOGGER.severe("Either 'documentId', 'dataSource' or both are missing.");
@@ -73,7 +80,8 @@ public class PhraseApiDelegateImpl implements PhraseApiDelegate {
     }
     Optional<Document> document;
     try {
-      TextAdapter adapter = documentService.getAdapterForDataSource(corpusId);
+      TextAdapter adapter =
+          documentService.getAdapterForDataSource(finalDataSource).forIndex(index);
       document = adapter.getDocumentById(documentId, true);
     } catch (InstantiationException e) {
       LOGGER.severe("The text adapter '" + dataSource + "' could not be initialized.");
@@ -87,7 +95,8 @@ public class PhraseApiDelegateImpl implements PhraseApiDelegate {
     boolean textFilter = !(text == null || text.trim().isEmpty());
 
     HashSet<Phrase> phraseSet =
-        new HashSet<>(phraseService.getPhrasesForDocument(document.get().getId(), corpusId, false));
+        new HashSet<>(
+            phraseService.getPhrasesForDocument(document.get().getId(), finalCorpusId, false));
     if (textFilter) phraseSet.retainAll(phraseService.getPhraseByText(text, false));
     return ResponseEntity.ok(ApiModelMapper.toPhrasePage(pageFromSet(phraseSet, page)));
   }

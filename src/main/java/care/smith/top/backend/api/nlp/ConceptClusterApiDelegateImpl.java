@@ -31,11 +31,18 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
 
   @Override
   public ResponseEntity<ConceptClusterPage> getConceptClusterByDocumentId(
-      String documentId, String dataSource, List<String> include, Integer page) {
+      String documentId,
+      String dataSource,
+      String index,
+      List<String> include,
+      String corpusId,
+      Integer page) {
     Document document;
     String finalDataSource = stringConformity(dataSource);
+    String finalCorpusId = stringConformity(corpusId);
     try {
-      TextAdapter adapter = documentService.getAdapterForDataSource(finalDataSource);
+      TextAdapter adapter =
+          documentService.getAdapterForDataSource(finalDataSource).forIndex(index);
       document = adapter.getDocumentById(documentId, true).orElseThrow();
     } catch (InstantiationException e) {
       LOGGER.severe("The text adapter '" + finalDataSource + "' could not be initialized.");
@@ -50,7 +57,7 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
     }
     return ResponseEntity.ok(
         ApiModelMapper.toConceptClusterPage(
-            conceptClusterService.conceptsByDocumentId(document.getId(), finalDataSource, page)));
+            conceptClusterService.conceptsByDocumentId(document.getId(), finalCorpusId, page)));
   }
 
   @Override
