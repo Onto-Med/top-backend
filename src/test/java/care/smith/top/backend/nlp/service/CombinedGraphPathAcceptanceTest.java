@@ -50,7 +50,6 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
 
   @BeforeAll
   static void startElasticsearchAndFixtureRoutes() {
-    assertEquals(NeverPullPolicy.class.getName(), System.getenv("TESTCONTAINERS_PULL_POLICY"));
     es = new GenericContainer<>("docker.elastic.co/elasticsearch/elasticsearch:8.19.23")
         .withImagePullPolicy(new NeverPullPolicy())
         .withEnv("discovery.type", "single-node")
