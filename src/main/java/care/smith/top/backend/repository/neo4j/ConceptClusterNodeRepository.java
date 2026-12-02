@@ -12,6 +12,8 @@ public interface ConceptClusterNodeRepository
     extends Neo4jRepository<ConceptNodeEntity, Long>,
         CypherdslStatementExecutor<ConceptNodeEntity> {
 
+  java.util.Optional<ConceptNodeEntity> findByCorpusIdAndConceptId(String corpusId, String conceptId);
+
   @Query(
       "OPTIONAL MATCH (n:Concept {conceptId: $conceptId, corpusId: $corpusId})\n"
           + "RETURN n IS NOT NULL AS Predicate;")

@@ -46,4 +46,8 @@ public class HasPhraseRelationship {
   public String getOffsets() {
     return offsets;
   }
+
+  void updateOffsets(Iterable<List<Integer>> offsets) {
+    this.offsets = new OffsetEntity().addOffsets(offsets).toJsonString();
+  }
 }

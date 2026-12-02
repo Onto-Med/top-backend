@@ -119,8 +119,8 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
             List.of(
                 documents1.stream().findFirst().orElseGet(Document::new),
                 documents2.stream().findFirst().orElseGet(Document::new)));
-    DocumentNodeEntity d1 = new DocumentNodeEntity("d1", "Document 1");
-    DocumentNodeEntity d2 = new DocumentNodeEntity("d2", "Document 2");
+    DocumentNodeEntity d1 = new DocumentNodeEntity(new care.smith.top.top_document_query.adapter.DocumentReference("test", "index", "d1"), "Document 1");
+    DocumentNodeEntity d2 = new DocumentNodeEntity(new care.smith.top.top_document_query.adapter.DocumentReference("test", "index", "d2"), "Document 2");
 
     TextAdapter adapter = mock(TextAdapter.class);
     when(adapter.forIndex(anyString())).thenReturn(adapter);

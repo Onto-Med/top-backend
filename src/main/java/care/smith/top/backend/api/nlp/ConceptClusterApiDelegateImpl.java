@@ -130,20 +130,25 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
     TextAdapter adapter;
 
     try {
-      adapter = documentService.getAdapterForDataSource(finalPipelineId);
-    } catch (InstantiationException e) {
-      String message = "No text adapter for '" + finalPipelineId + "' could be initialized.";
+      adapter = documentService.getAdapterForDataSource(
+          conceptClusterService.getServerInputBinding(finalPipelineId).dataSourceId());
+    } catch (InstantiationException | RuntimeException e) {
+      String message = "Cannot import pipeline '" + finalPipelineId + "': " + e.getMessage();
       LOGGER.severe(message);
       response.status(PipelineResponseStatus.FAILED).response(message);
       return ResponseEntity.of(Optional.of(response));
     }
 
     if (!conceptClusterService.conceptClusterProcessesContainsKey(finalPipelineId)) {
-      conceptClusterService.addToClusterProcesses(
-          finalPipelineId,
-          conceptClusterService
-              .createSpecificGraphsInNeo4j(finalPipelineId, conceptClusterCreationDef, adapter)
-              .getRight());
+      try {
+        conceptClusterService.addToClusterProcesses(
+            finalPipelineId,
+            conceptClusterService
+                .createSpecificGraphsInNeo4j(finalPipelineId, conceptClusterCreationDef, adapter)
+                .getRight());
+      } catch (RuntimeException e) {
+        return ResponseEntity.ok(response.status(PipelineResponseStatus.FAILED).response(e.getMessage()));
+      }
       response
           .status(PipelineResponseStatus.RUNNING)
           .response("Started Concept Clusters creation ...");
@@ -170,6 +175,10 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
           .status(PipelineResponseStatus.RUNNING)
           .response("Concept Clusters creation is still running ...");
     } else {
+      String failure = conceptClusterService.getImportFailure(pipelineId);
+      if (failure != null) {
+        return response.status(PipelineResponseStatus.FAILED).response(failure);
+      }
       response
           .status(PipelineResponseStatus.SUCCESSFUL)
           .response("Finished Concept Cluster creation for this process.");
