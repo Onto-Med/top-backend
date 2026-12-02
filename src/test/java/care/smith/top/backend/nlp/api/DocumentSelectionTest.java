@@ -12,6 +12,7 @@ import care.smith.top.backend.api.nlp.DocumentSelectionExceptionHandler;
 import care.smith.top.backend.configuration.converter.GatheringModeConverter;
 import care.smith.top.backend.service.nlp.DocumentQueryService;
 import care.smith.top.backend.service.nlp.DocumentService;
+import care.smith.top.backend.service.nlp.PhraseService;
 import care.smith.top.model.Document;
 import care.smith.top.model.DocumentImport;
 import care.smith.top.model.QueryType;
@@ -117,9 +118,66 @@ class DocumentSelectionTest {
     when(root.getConfig()).thenReturn(config);
     DocumentReference reference = new DocumentReference("source", "backing-index", "id");
     when(root.getDocument(reference, false)).thenReturn(Optional.empty());
-    delegate.getSingleDocumentById("id", "source", "backing-index", null, null, null);
+    delegate.getSingleDocumentById("id", "source", "backing-index", null, null, null, null);
     verify(root).getDocument(reference, false);
     verify(root, never()).forIndex(anyString());
+  }
+
+  @Test
+  void graphFiltersAndConceptHighlightsRequireExplicitScalarCorpus() throws Exception {
+    for (String filter : List.of("phraseIds", "conceptClusterIds", "phraseText")) {
+      mvc.perform(get("/api/document").param("dataSource", "source").param("index", "allowed")
+              .param(filter, "value"))
+          .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(400));
+      for (String invalid : List.of("", " ", "one,two", "[one]")) {
+        mvc.perform(get("/api/document").param("dataSource", "source").param("index", "allowed")
+                .param(filter, "value").param("corpusId", invalid))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(400));
+      }
+    }
+    for (String corpus : java.util.Arrays.asList(null, "", " ", "one,two", "[one]")) {
+      assertThrows(care.smith.top.backend.api.nlp.InvalidDocumentSelectionException.class, () ->
+          delegate.getSingleDocumentById("id", "source", "backing", corpus, List.of("concept"), null, null));
+    }
+    var request = new MockHttpServletRequest();
+    request.addParameter("corpusId", "pipeline", "pipeline");
+    ReflectionTestUtils.setField(delegate, "request", request);
+    assertThrows(care.smith.top.backend.api.nlp.InvalidDocumentSelectionException.class, () ->
+        delegate.getSingleDocumentById("id", "source", "backing", "pipeline", List.of("concept"), null, null));
+    verifyNoInteractions(root);
+  }
+
+  @Test
+  void graphListingUsesCorpusIndependentlyOfSource() throws Exception {
+    when(service.getDocumentsForPhraseIds(Set.of("phrase"), "pipeline", false)).thenReturn(List.of());
+    when(scoped.getConfig()).thenReturn(config);
+    when(service.getDocumentsForReferences(scoped, Set.of(), 0)).thenReturn(Page.empty());
+    mvc.perform(get("/api/document").param("dataSource", "source").param("index", "allowed")
+            .param("phraseIds", "phrase").param("corpusId", "pipeline"))
+        .andExpect(status().isOk());
+    verify(service).getDocumentsForPhraseIds(Set.of("phrase"), "pipeline", false);
+    verify(service).getAdapterForDataSource("source");
+  }
+
+  @Test
+  void conceptOffsetLookupReceivesExactReferenceAndIndependentCorpus() throws Exception {
+    var phrases = mock(PhraseService.class);
+    ReflectionTestUtils.setField(delegate, "phraseService", phrases);
+    when(root.getConfig()).thenReturn(config);
+    var reference = new DocumentReference("source", "backing", "es-id");
+    when(root.getDocument(reference, false))
+        .thenReturn(Optional.of(new Document().id("business-id").text("text")));
+    delegate.getSingleDocumentById("es-id", "source", "backing", "pipeline", List.of("concept"), null, null);
+    verify(phrases).getAllOffsetsForConceptInDocument(reference, "pipeline", "concept");
+    verify(root, never()).forIndex(anyString());
+  }
+
+  @Test
+  void callerOffsetsDoNotRequireGraphCorpus() throws Exception {
+    when(root.getConfig()).thenReturn(config);
+    var reference = new DocumentReference("source", "backing", "id");
+    when(root.getDocument(reference, false)).thenReturn(Optional.of(new Document().id("id").text("text")));
+    assertNotNull(delegate.getSingleDocumentById("id", "source", "backing", null, null, List.of("0-4"), null).getBody());
   }
 
   @Test

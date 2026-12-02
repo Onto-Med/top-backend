@@ -45,6 +45,7 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
   public ResponseEntity<DocumentPage> getDocuments(
       String dataSource,
       String index,
+      String corpusId,
       String name,
       List<String> documentIds,
       List<String> phraseIds,
@@ -57,56 +58,61 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
     requireIndex(index);
     page -= 1;
     TextAdapter adapter;
-    String corpusId = stringConformity(dataSource);
+    if ((phraseIds != null && !phraseIds.isEmpty())
+        || (conceptClusterIds != null && !conceptClusterIds.isEmpty())
+        || (phraseText != null && !phraseText.isEmpty())) {
+      DocumentSelection.requireScalar(request, "corpusId", corpusId);
+    }
+    String sourceId = stringConformity(dataSource);
     try {
-      adapter = documentService.getAdapterForDataSource(corpusId).forIndex(index);
+      adapter = documentService.getAdapterForDataSource(sourceId).forIndex(index);
     } catch (IllegalArgumentException e) {
       throw new InvalidDocumentSelectionException(e.getMessage());
     } catch (InstantiationException e) {
-      LOGGER.severe("The text adapter '" + corpusId + "' could not be initialized.");
+      LOGGER.severe("The text adapter '" + sourceId + "' could not be initialized.");
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
     exemplarOnly = (exemplarOnly != null) ? exemplarOnly : false;
 
     // Neo4j filters are 'phraseIds', 'conceptClusterIds', 'phraseText'
     boolean neo4jFilterOn = false;
-    HashSet<String> finalDocumentIds = new HashSet<>();
+    Set<DocumentReference> finalReferences = new HashSet<>();
     if (phraseIds != null && !phraseIds.isEmpty()) {
-      finalDocumentIds.addAll(
+      finalReferences.addAll(
           documentService
               .getDocumentsForPhraseIds(Set.copyOf(phraseIds), corpusId, exemplarOnly)
               .stream()
-              .map(Document::getId)
+              .map(DocumentApiDelegateImpl::referenceOf)
               .collect(Collectors.toSet()));
       neo4jFilterOn = true;
     }
     if (conceptClusterIds != null && !conceptClusterIds.isEmpty()) {
       // 'gatheringMode' is only relevant for getting documents by 'conceptClusterIds'
-      Set<String> conceptClusterIdSet =
+      Set<DocumentReference> conceptClusterIdSet =
           documentService
               .getDocumentsForConceptIds(
                   Set.copyOf(conceptClusterIds), corpusId, exemplarOnly, gatheringMode)
               .stream()
-              .map(Document::getId)
+              .map(DocumentApiDelegateImpl::referenceOf)
               .collect(Collectors.toSet());
       if (neo4jFilterOn) {
-        finalDocumentIds.retainAll(conceptClusterIdSet);
+        finalReferences.retainAll(conceptClusterIdSet);
       } else {
-        finalDocumentIds.addAll(conceptClusterIdSet);
+        finalReferences.addAll(conceptClusterIdSet);
       }
       neo4jFilterOn = true;
     }
     if (phraseText != null && !phraseText.isEmpty()) {
-      Set<String> phraseTextSet =
+      Set<DocumentReference> phraseTextSet =
           documentService
               .getDocumentsForPhraseTexts(Set.copyOf(phraseText), corpusId, exemplarOnly)
               .stream()
-              .map(Document::getId)
+              .map(DocumentApiDelegateImpl::referenceOf)
               .collect(Collectors.toSet());
       if (neo4jFilterOn) {
-        finalDocumentIds.retainAll(phraseTextSet);
+        finalReferences.retainAll(phraseTextSet);
       } else {
-        finalDocumentIds.addAll(phraseTextSet);
+        finalReferences.addAll(phraseTextSet);
       }
       neo4jFilterOn = true;
     }
@@ -124,11 +130,11 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
         }
       } else if (!neo4jFilterOn) {
         documentPage = adapter.getDocumentsByIdsPaged(Set.copyOf(documentIds), page, true);
-      } else if (!esFilterOn) {
-        documentPage = adapter.getDocumentsByIdsPaged(finalDocumentIds, page, true);
       } else {
-        finalDocumentIds.retainAll(documentIds);
-        documentPage = adapter.getDocumentsByIdsPaged(finalDocumentIds, page, true);
+        String selectedSource = adapter.getConfig().getId();
+        finalReferences.removeIf(ref -> !selectedSource.equals(ref.dataSourceId())
+            || (esFilterOn && !documentIds.contains(ref.documentId())));
+        documentPage = documentService.getDocumentsForReferences(adapter, finalReferences, page);
       }
     } catch (IOException e) {
       LOGGER.fine("Server Instance could not be reached/queried.");
@@ -136,7 +142,7 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
     } catch (ElasticsearchException e) {
       LOGGER.fine("Elasticsearch Server threw an exception: '" + e.getMessage() + "'.");
       if (Objects.equals(e.response().error().type(), "index_not_found_exception")) {
-        LOGGER.finest("Index Not Found : '" + corpusId + "'.");
+        LOGGER.finest("Index Not Found : '" + index + "'.");
         return new ResponseEntity<>(HttpStatus.NOT_FOUND);
       }
       return ResponseEntity.of(Optional.of(new DocumentPage()));
@@ -152,27 +158,30 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
       String documentId,
       String dataSource,
       String index,
+      String corpusId,
       List<String> highlightConcepts,
       List<String> offsets,
       List<String> include) {
     requireIndex(index);
     TextAdapter adapter;
-    String corpusId = stringConformity(dataSource);
+    if (highlightConcepts != null && !highlightConcepts.isEmpty()) {
+      DocumentSelection.requireScalar(request, "corpusId", corpusId);
+    }
+    String sourceId = stringConformity(dataSource);
     try {
-      adapter = documentService.getAdapterForDataSource(corpusId);
+      adapter = documentService.getAdapterForDataSource(sourceId);
     } catch (InstantiationException e) {
-      LOGGER.severe("The text adapter '" + corpusId + "' could not be initialized.");
+      LOGGER.severe("The text adapter '" + sourceId + "' could not be initialized.");
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
 
     try {
       Document document;
+      DocumentReference reference;
       try {
-        document =
-            adapter
-                .getDocument(
-                    new DocumentReference(adapter.getConfig().getId(), index, documentId), false)
-                .orElseThrow();
+        reference = new DocumentReference(adapter.getConfig().getId(), index, documentId);
+        document = adapter.getDocument(reference, false).orElseThrow();
+        DocumentService.attachReference(document, reference);
       } catch (IllegalArgumentException e) {
         throw new InvalidDocumentSelectionException(e.getMessage());
       }
@@ -187,8 +196,8 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
             String conceptId = parsedString[0];
             String startTag = parsedString[1];
             String endTag = parsedString[2];
-            documentRepresentation.addHighlightForOffsetsFromDocumentOffsets(
-                phraseService.getAllOffsetsForConceptInDocument(documentId, corpusId, conceptId),
+            documentRepresentation.addHighlightForCodePointOffsets(
+                phraseService.getAllOffsetsForConceptInDocument(reference, corpusId, conceptId),
                 startTag,
                 endTag,
                 0);
@@ -251,16 +260,13 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
   }
 
+  private static DocumentReference referenceOf(Document document) {
+    var ref = Objects.requireNonNull(document.getReference(), "Graph document reference is required");
+    return new DocumentReference(ref.getDataSourceId(), ref.getIndex(), ref.getDocumentId());
+  }
+
   private void requireIndex(String index) {
-    String[] values = request == null ? null : request.getParameterValues("index");
-    if (index == null
-        || index.isBlank()
-        || index.contains(",")
-        || index.contains("[")
-        || index.contains("]")
-        || (values != null && values.length != 1)) {
-      throw new InvalidDocumentSelectionException("Select exactly one nonblank document index");
-    }
+    DocumentSelection.requireScalar(request, "index", index);
   }
 
   private String[] parseHighlightString(String highlightString) {

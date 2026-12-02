@@ -54,6 +54,10 @@ public class DocumentNodeEntity {
     return value.length() + ":" + value;
   }
 
+  public care.smith.top.top_document_query.adapter.DocumentReference reference() {
+    return new care.smith.top.top_document_query.adapter.DocumentReference(dataSourceId, index, documentId);
+  }
+
   public String documentId() {
     return documentId;
   }

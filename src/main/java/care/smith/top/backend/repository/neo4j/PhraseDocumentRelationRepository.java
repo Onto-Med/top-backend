@@ -12,7 +12,7 @@ public interface PhraseDocumentRelationRepository
     extends Neo4jRepository<HasPhraseRelationship, Long>,
         CypherdslStatementExecutor<HasPhraseRelationship> {
   @Query(
-      "MATCH (:Document {docId: $documentId})-[r:HAS_PHRASE]->(p:Phrase)-[:IN_CONCEPT]->(:Concept {conceptId: $conceptId, corpusId: $corpusId}) RETURN properties(r)")
+      "MATCH (:Document {docId: $documentId, dataSourceId: $dataSourceId, index: $index})-[r:HAS_PHRASE]->(p:Phrase)-[:IN_CONCEPT]->(:Concept {conceptId: $conceptId, corpusId: $corpusId}) RETURN properties(r)")
   List<HasPhraseRelationship> getPhraseRelationshipsByDocumentAndConcept(
-      String documentId, String corpusId, String conceptId);
+      String documentId, String dataSourceId, String index, String corpusId, String conceptId);
 }

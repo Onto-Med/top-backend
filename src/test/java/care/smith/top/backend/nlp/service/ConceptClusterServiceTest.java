@@ -70,7 +70,7 @@ class ConceptClusterServiceTest extends AbstractNLPTest {
   void conceptsByDocumentId() {
     assertEquals(
         Set.copyOf(concepts1_2),
-        new HashSet<>(conceptClusterService.conceptsByDocumentId("d2", null, 0).getContent()));
+        new HashSet<>(conceptClusterService.conceptsByDocumentId(new care.smith.top.top_document_query.adapter.DocumentReference("test", "index", "d2"), "exampledatasource", 0).getContent()));
   }
 
   @Test

@@ -1,6 +1,8 @@
 package care.smith.top.backend.api.nlp;
 
 import care.smith.top.backend.api.DocumentApiController;
+import care.smith.top.backend.api.PhraseApiController;
+import care.smith.top.backend.api.ConceptclusterApiController;
 import care.smith.top.model.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.ResponseEntity;
@@ -9,7 +11,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
-@RestControllerAdvice(assignableTypes = DocumentApiController.class)
+@RestControllerAdvice(assignableTypes = {
+    DocumentApiController.class, PhraseApiController.class, ConceptclusterApiController.class
+})
 public class DocumentSelectionExceptionHandler {
   @ExceptionHandler(InvalidDocumentSelectionException.class)
   public ResponseEntity<ErrorResponse> invalidSelection(

@@ -184,12 +184,10 @@ public class ConceptClusterService implements ContentService {
   }
 
   public Page<ConceptCluster> conceptsByDocumentId(
-      String documentId, String corpusId, Integer page) {
+      DocumentReference reference, String corpusId, Integer page) {
     List<ConceptCluster> conceptClusterList =
-        conceptNodeRepository.getConceptNodesByDocumentId(documentId).stream()
-            .filter(
-                conceptNodeEntity ->
-                    corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
+        conceptNodeRepository.getConceptNodesByDocumentIdAndCorpusId(
+                reference.documentId(), reference.dataSourceId(), reference.index(), corpusId).stream()
             .sorted(Comparator.comparing(ConceptNodeEntity::conceptId))
             .map(ConceptNodeEntity::toApiModel)
             .collect(Collectors.toList());

@@ -7,6 +7,7 @@ import care.smith.top.backend.repository.neo4j.PhraseNodeRepository;
 import care.smith.top.backend.service.ContentService;
 import care.smith.top.backend.util.nlp.DocumentOffset;
 import care.smith.top.model.Phrase;
+import care.smith.top.top_document_query.adapter.DocumentReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -28,20 +29,6 @@ public class PhraseService implements ContentService {
       PhraseNodeRepository phraseRepository, PhraseDocumentRelationRepository relationRepository) {
     this.phraseRepository = phraseRepository;
     this.relationRepository = relationRepository;
-  }
-
-  static Statement phraseInDocument(String documentId, Boolean mostImportantOnly) {
-    Node phrase =
-        Cypher.node("Phrase")
-            .withProperties("exemplar", Cypher.literalOf(mostImportantOnly))
-            .named("phrase");
-    Node document =
-        Cypher.node("Document")
-            .withProperties("docId", Cypher.literalOf(documentId))
-            .named("document");
-    return Cypher.match(phrase.relationshipFrom(document, "HAS_PHRASE"))
-        .returningDistinct(phrase)
-        .build();
   }
 
   static Statement phraseInConcept(String conceptId, String corpusId) {
@@ -105,9 +92,10 @@ public class PhraseService implements ContentService {
   }
 
   public List<DocumentOffset> getAllOffsetsForConceptInDocument(
-      String documentId, String corpusId, String conceptId) {
+      DocumentReference reference, String corpusId, String conceptId) {
     return relationRepository
-        .getPhraseRelationshipsByDocumentAndConcept(documentId, corpusId, conceptId)
+        .getPhraseRelationshipsByDocumentAndConcept(
+            reference.documentId(), reference.dataSourceId(), reference.index(), corpusId, conceptId)
         .stream()
         .flatMap(r -> OffsetEntity.fromJsonString(r.getOffsets()).getOffsets().stream())
         .toList();
@@ -146,8 +134,10 @@ public class PhraseService implements ContentService {
   }
 
   public List<Phrase> getPhrasesForDocument(
-      String documentId, String corpusId, Boolean mostImportantOnly) {
-    return phraseRepository.getPhrasesForDocument(documentId, corpusId, mostImportantOnly).stream()
+      DocumentReference reference, String corpusId, Boolean mostImportantOnly) {
+    return phraseRepository.getPhrasesForDocument(
+            reference.documentId(), reference.dataSourceId(), reference.index(), corpusId,
+            mostImportantOnly).stream()
         .map(phraseMapper)
         .collect(Collectors.toList());
   }

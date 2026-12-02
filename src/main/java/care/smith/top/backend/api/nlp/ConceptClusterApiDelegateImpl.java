@@ -8,6 +8,9 @@ import care.smith.top.backend.service.nlp.DocumentService;
 import care.smith.top.backend.util.ApiModelMapper;
 import care.smith.top.model.*;
 import care.smith.top.top_document_query.adapter.TextAdapter;
+import care.smith.top.top_document_query.adapter.DocumentReference;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.io.IOException;
 import java.util.*;
 import java.util.logging.Logger;
@@ -20,6 +23,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate {
   private final Logger LOGGER = Logger.getLogger(ConceptClusterApiDelegateImpl.class.getName());
+  @Autowired private HttpServletRequest request;
   private final ConceptClusterService conceptClusterService;
   private final DocumentService documentService;
 
@@ -37,13 +41,16 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
       List<String> include,
       String corpusId,
       Integer page) {
-    Document document;
+    DocumentSelection.requireScalar(request, "index", index);
+    DocumentSelection.requireScalar(request, "corpusId", corpusId);
+    DocumentReference reference;
     String finalDataSource = stringConformity(dataSource);
-    String finalCorpusId = stringConformity(corpusId);
     try {
-      TextAdapter adapter =
-          documentService.getAdapterForDataSource(finalDataSource).forIndex(index);
-      document = adapter.getDocumentById(documentId, true).orElseThrow();
+      TextAdapter adapter = documentService.getAdapterForDataSource(finalDataSource);
+      reference = new DocumentReference(adapter.getConfig().getId(), index, documentId);
+      adapter.getDocument(reference, true).orElseThrow();
+    } catch (IllegalArgumentException e) {
+      throw new InvalidDocumentSelectionException(e.getMessage());
     } catch (InstantiationException e) {
       LOGGER.severe("The text adapter '" + finalDataSource + "' could not be initialized.");
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -57,7 +64,7 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
     }
     return ResponseEntity.ok(
         ApiModelMapper.toConceptClusterPage(
-            conceptClusterService.conceptsByDocumentId(document.getId(), finalCorpusId, page)));
+            conceptClusterService.conceptsByDocumentId(reference, corpusId, page)));
   }
 
   @Override

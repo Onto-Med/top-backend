@@ -10,6 +10,9 @@ import care.smith.top.model.Document;
 import care.smith.top.model.Phrase;
 import care.smith.top.model.PhrasePage;
 import care.smith.top.top_document_query.adapter.TextAdapter;
+import care.smith.top.top_document_query.adapter.DocumentReference;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.io.IOException;
 import java.util.*;
 import java.util.logging.Logger;
@@ -30,6 +33,7 @@ public class PhraseApiDelegateImpl implements PhraseApiDelegate {
   // to adapt the API accordingly
 
   private final Logger LOGGER = Logger.getLogger(PhraseApiDelegateImpl.class.getName());
+  @Autowired private HttpServletRequest request;
   private final PhraseService phraseService;
   private final DocumentService documentService;
 
@@ -71,18 +75,22 @@ public class PhraseApiDelegateImpl implements PhraseApiDelegate {
       String corpusId,
       String text,
       Integer page) {
+    DocumentSelection.requireScalar(request, "index", index);
+    DocumentSelection.requireScalar(request, "corpusId", corpusId);
     String finalDataSource = stringConformity(dataSource);
-    String finalCorpusId = stringConformity(corpusId);
     if ((documentId == null || documentId.trim().isEmpty())
         || (dataSource == null || dataSource.trim().isEmpty())) {
       LOGGER.severe("Either 'documentId', 'dataSource' or both are missing.");
       return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
     }
     Optional<Document> document;
+    DocumentReference reference;
     try {
-      TextAdapter adapter =
-          documentService.getAdapterForDataSource(finalDataSource).forIndex(index);
-      document = adapter.getDocumentById(documentId, true);
+      TextAdapter adapter = documentService.getAdapterForDataSource(finalDataSource);
+      reference = new DocumentReference(adapter.getConfig().getId(), index, documentId);
+      document = adapter.getDocument(reference, true);
+    } catch (IllegalArgumentException e) {
+      throw new InvalidDocumentSelectionException(e.getMessage());
     } catch (InstantiationException e) {
       LOGGER.severe("The text adapter '" + dataSource + "' could not be initialized.");
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -96,7 +104,7 @@ public class PhraseApiDelegateImpl implements PhraseApiDelegate {
 
     HashSet<Phrase> phraseSet =
         new HashSet<>(
-            phraseService.getPhrasesForDocument(document.get().getId(), finalCorpusId, false));
+            phraseService.getPhrasesForDocument(reference, corpusId, false));
     if (textFilter) phraseSet.retainAll(phraseService.getPhraseByText(text, false));
     return ResponseEntity.ok(ApiModelMapper.toPhrasePage(pageFromSet(phraseSet, page)));
   }
