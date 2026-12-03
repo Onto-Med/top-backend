@@ -175,7 +175,7 @@ public class DocumentService implements ContentService {
       return Page.empty(PageRequest.of(page, adapter.getConfig().getBatchSize()));
     }
     var query = Query.of(q -> q.bool(b -> b.should(clauses).minimumShouldMatch("1")));
-    return es.searchIndexedDocuments(query, page, false)
+    return es.searchIndexedDocuments(query, page, true)
         .map(hit -> attachReference(hit.document(), hit.reference()));
   }
 

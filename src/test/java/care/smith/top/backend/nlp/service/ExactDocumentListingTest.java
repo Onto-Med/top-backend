@@ -21,6 +21,7 @@ class ExactDocumentListingTest {
   @Test
   void exactTupleQueryRetainsAliasScopeAndServerPagingAndHydratesActualHitIdentity() throws Exception {
     var client = mock(ElasticsearchClient.class);
+    String originalText = String.join(" ", Collections.nCopies(35, "word")) + " beyond-preview";
     List<SearchRequest> requests = new ArrayList<>();
     when(client.search(any(Function.class), eq(DocumentEntity.class))).thenAnswer(invocation -> {
       Function<SearchRequest.Builder, ObjectBuilder<SearchRequest>> fn = invocation.getArgument(0);
@@ -29,7 +30,7 @@ class ExactDocumentListingTest {
           .shards(s -> s.total(1).successful(1).failed(0))
           .hits(h -> h.total(t -> t.value(3).relation(co.elastic.clients.elasticsearch.core.search.TotalHitsRelation.Eq))
               .hits(List.of(Hit.of(hit -> hit.index("backing-b").id("same")
-                  .source(new DocumentEntity().setId("business-id").setName("title").setText("\uFEFF😀\r\nexact original")))))));
+                  .source(new DocumentEntity().setId("business-id").setName("title").setText(originalText)))))));
     });
     var config = new TextAdapterConfig();
     config.setConfigVersion(2);
@@ -54,7 +55,8 @@ class ExactDocumentListingTest {
     assertEquals("backing-b", result.getReference().getIndex());
     assertEquals("source", result.getReference().getDataSourceId());
     assertEquals("same", result.getReference().getDocumentId());
-    assertEquals("\uFEFF😀\r\nexact original", result.getText());
+    assertEquals(String.join(" ", Collections.nCopies(30, "word")), result.getText());
+    assertNotEquals(originalText, result.getText());
     SearchRequest request = requests.getFirst();
     assertEquals(List.of("allowed-alias"), request.index());
     assertEquals(2, request.from());
@@ -82,7 +84,7 @@ class ExactDocumentListingTest {
     var config = new TextAdapterConfig();
     config.setId("source");
     when(adapter.getConfig()).thenReturn(config);
-    when(adapter.searchIndexedDocuments(any(), eq(0), eq(false)))
+    when(adapter.searchIndexedDocuments(any(), eq(0), eq(true)))
         .thenReturn(org.springframework.data.domain.Page.empty());
     var service = new DocumentService(null, null);
     assertTrue(service.getDocumentsForReferences(adapter,
@@ -93,7 +95,7 @@ class ExactDocumentListingTest {
     assertEquals(config.getBatchSize(), emptyPage.getSize());
     assertTrue(service.getDocumentsForReferences(adapter,
         Set.of(new DocumentReference("wrong-source", "backing", "same")), 0).isEmpty());
-    verify(adapter, times(1)).searchIndexedDocuments(any(), eq(0), eq(false));
+    verify(adapter, times(1)).searchIndexedDocuments(any(), eq(0), eq(true));
     verify(adapter, never()).forIndex(anyString());
     verify(adapter, never()).getDocumentById(anyString(), anyBoolean());
     verify(adapter, never()).getDocumentsByIdsPaged(any(), anyInt(), anyBoolean());
