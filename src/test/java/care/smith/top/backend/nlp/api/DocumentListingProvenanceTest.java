@@ -58,15 +58,15 @@ class DocumentListingProvenanceTest {
     TextAdapter adapter = mock(TextAdapter.class);
     when(service.getAdapterForDataSource("source")).thenReturn(adapter);
     when(adapter.forIndex("index")).thenReturn(adapter);
-    when(adapter.getDocumentsByNamePaged("title", 1, true)).thenReturn(Page.empty());
-    when(adapter.getDocumentsByIdsPaged(Set.of("id"), 0, true)).thenReturn(Page.empty());
+    when(adapter.getIndexedDocumentsByNamePaged("title", 1, true)).thenReturn(Page.empty());
+    when(adapter.getIndexedDocumentsByIdsPaged(Set.of("id"), 0, true)).thenReturn(Page.empty());
     var api = new DocumentApiDelegateImpl(service);
     api.getDocuments("source", "index", null, "title", null, null, null, null,
         null, null, 2, null);
     api.getDocuments("source", "index", null, "ignored", List.of("id"), null, null, null,
         null, null, 1, null);
-    verify(adapter).getDocumentsByNamePaged("title", 1, true);
-    verify(adapter).getDocumentsByIdsPaged(Set.of("id"), 0, true);
+    verify(adapter).getIndexedDocumentsByNamePaged("title", 1, true);
+    verify(adapter).getIndexedDocumentsByIdsPaged(Set.of("id"), 0, true);
     verify(service, never()).getDocumentsForReferences(any(), anySet(), anyInt());
   }
 }

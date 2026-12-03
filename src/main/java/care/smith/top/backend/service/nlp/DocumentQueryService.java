@@ -261,11 +261,15 @@ public class DocumentQueryService extends QueryService {
   }
 
   private DataSource textAdapterConfigToDataSource(TextAdapterConfig textAdapterConfig) {
+    String title = textAdapterConfig.getTitle();
     return new DataSource()
         .id(textAdapterConfig.getId())
         .queryType(QueryType.CONCEPT)
         .indices(new LinkedHashSet<>(IndexSelection.configured(textAdapterConfig).indices()))
-        .title(textAdapterConfig.getId().replace('_', ' '));
+        .title(
+            title != null && !title.isBlank()
+                ? title
+                : textAdapterConfig.getId().replace('_', ' '));
   }
 
   private TextAdapterConfig toTextAdapterConfig(Path path) {

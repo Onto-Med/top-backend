@@ -7,6 +7,7 @@ import care.smith.top.backend.service.nlp.ConceptClusterService;
 import care.smith.top.backend.service.nlp.ConceptGraphsService;
 import care.smith.top.backend.service.nlp.DocumentQueryService;
 import care.smith.top.model.*;
+import care.smith.top.top_document_query.adapter.IndexSelection;
 import care.smith.top.top_document_query.adapter.config.TextAdapterConfig;
 import care.smith.top.top_document_query.concept_graphs_api.model.FreshZipInput;
 import care.smith.top.top_document_query.concept_graphs_api.model.PipelineMultipartConfigurations;
@@ -108,6 +109,29 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
   }
 
   @Override
+  public ResponseEntity<ConceptGraphPipelineInput> getConceptGraphPipelineInput(String pipelineId) {
+    return ResponseEntity.of(
+        conceptGraphsService
+            .getStoredPipelineConfiguration(stringConformity(pipelineId), null)
+            .map(configuration -> configuration.input())
+            .filter(ServerInputBinding.class::isInstance)
+            .map(ServerInputBinding.class::cast)
+            .filter(
+                input ->
+                    "server".equals(input.kind())
+                        && input.dataSourceId() != null
+                        && !input.dataSourceId().isBlank()
+                        && input.index() != null
+                        && !input.index().isBlank())
+            .map(
+                input ->
+                    new ConceptGraphPipelineInput(
+                        ConceptGraphPipelineInput.KindEnum.SERVER,
+                        input.dataSourceId(),
+                        input.index())));
+  }
+
+  @Override
   public ResponseEntity<String> getConceptGraphPipelineConfiguration(
       String pipelineId, String language) {
     String config = conceptGraphsService.getPipelineConfig(stringConformity(pipelineId), language);
@@ -161,12 +185,9 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
       return badRequest("No configured document server matches 'dataSourceId'.", "default");
     }
     TextAdapterConfig textAdapterConfig = selectedAdapter.get();
-    Optional<ServerInputBinding> input = serverInputBinding(textAdapterConfig);
+    Optional<ServerInputBinding> input = serverInputBinding(textAdapterConfig, index);
     if (input.isEmpty()) {
       return badRequest(singleIndexError(), "default");
-    }
-    if (!input.get().index().equals(index)) {
-      return badRequest("The requested index does not match the trusted adapter index.", "default");
     }
 
     JSONObject documentServerConfig =
@@ -235,15 +256,11 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
             "No configured document server matches 'dataSourceId'.", finalPipelineId);
       }
       textAdapterConfig = selectedAdapter.get();
-      Optional<ServerInputBinding> binding = serverInputBinding(textAdapterConfig);
+      Optional<ServerInputBinding> binding = serverInputBinding(textAdapterConfig, index);
       if (binding.isEmpty()) {
         return badRequest(singleIndexError(), finalPipelineId);
       }
       serverInput = binding.get();
-      if (index != null && !index.equals(serverInput.index())) {
-        return badRequest(
-            "The requested index does not match the trusted adapter index.", finalPipelineId);
-      }
     }
 
     Map<String, File> configMap =
@@ -395,14 +412,13 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
     return configMap;
   }
 
-  private Optional<ServerInputBinding> serverInputBinding(TextAdapterConfig config) {
-    String[] indexes = config.getIndex();
-    if (indexes == null || indexes.length != 1 || indexes[0] == null || indexes[0].isBlank()) {
-      return Optional.empty();
-    }
+  private Optional<ServerInputBinding> serverInputBinding(
+      TextAdapterConfig config, String requestedIndex) {
+    if (requestedIndex == null || requestedIndex.isBlank()) return Optional.empty();
     try {
-      return Optional.of(new ServerInputBinding(config.getId(), indexes[0]));
-    } catch (IllegalArgumentException e) {
+      String selectedIndex = IndexSelection.select(config, List.of(requestedIndex)).singleIndex();
+      return Optional.of(new ServerInputBinding(config.getId(), selectedIndex));
+    } catch (IllegalArgumentException | IllegalStateException | NullPointerException e) {
       return Optional.empty();
     }
   }
@@ -414,7 +430,7 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
   }
 
   private String singleIndexError() {
-    return "The selected document server must configure exactly one nonblank index.";
+    return "Select exactly one nonblank index allowed by the document server configuration.";
   }
 
   private ResponseEntity<PipelineResponse> badRequest(String message, String pipelineId) {

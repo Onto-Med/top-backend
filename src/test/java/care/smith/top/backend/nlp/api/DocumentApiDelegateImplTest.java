@@ -11,6 +11,7 @@ import care.smith.top.model.Document;
 import care.smith.top.model.DocumentGatheringMode;
 import care.smith.top.model.DocumentPage;
 import care.smith.top.top_document_query.adapter.DocumentReference;
+import care.smith.top.top_document_query.adapter.IndexedDocument;
 import care.smith.top.top_document_query.adapter.config.TextAdapterConfig;
 import java.io.IOException;
 import java.util.List;
@@ -20,6 +21,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 
 class DocumentApiDelegateImplTest extends AbstractNLPTest {
   private static DocumentApiDelegateImpl documentApi;
@@ -38,7 +41,20 @@ class DocumentApiDelegateImplTest extends AbstractNLPTest {
     config.setId("exampledatasource");
     when(adapter.getConfig()).thenReturn(config);
     when(adapter.forIndex("index")).thenReturn(adapter);
+    when(adapter.getAllIndexedDocumentsPaged(-1, true)).thenReturn(indexedPage(documents1_2));
+    when(adapter.getIndexedDocumentsByNamePaged("Document", -1, true))
+        .thenReturn(indexedPage(documents1_2));
+    when(adapter.getIndexedDocumentsByIdsPaged(Set.of("d1"), -1, true))
+        .thenReturn(indexedPage(documents1));
     documentApi = new DocumentApiDelegateImpl(service);
+  }
+
+  private static Page<IndexedDocument> indexedPage(Set<Document> documents) {
+    return new PageImpl<>(documents.stream().map(document -> {
+      var reference = document.getReference();
+      return new IndexedDocument(new DocumentReference(reference.getDataSourceId(),
+          reference.getIndex(), reference.getDocumentId()), document);
+    }).toList());
   }
 
   @Test
@@ -135,8 +151,8 @@ class DocumentApiDelegateImplTest extends AbstractNLPTest {
     verify(service).getDocumentsForReferences(adapter, Set.of(reference1, reference2), -1);
     verify(service, times(2)).getDocumentsForReferences(adapter, Set.of(reference2), -1);
     verify(service).getDocumentsForReferences(adapter, Set.of(reference1), -1);
-    // Only the explicit non-graph ID filter uses the old ID-only adapter read.
-    verify(adapter).getDocumentsByIdsPaged(Set.of("d1"), -1, true);
+    // Explicit non-graph ID filters also retain concrete hit provenance.
+    verify(adapter).getIndexedDocumentsByIdsPaged(Set.of("d1"), -1, true);
   }
 
   @Test

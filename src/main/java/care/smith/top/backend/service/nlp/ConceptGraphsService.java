@@ -8,6 +8,7 @@ import care.smith.top.top_document_query.concept_graphs_api.model.FreshZipInput;
 import care.smith.top.top_document_query.concept_graphs_api.model.GraphStatsEntity;
 import care.smith.top.top_document_query.concept_graphs_api.model.PipelineMultipartConfigurations;
 import care.smith.top.top_document_query.concept_graphs_api.model.ServerInputBinding;
+import care.smith.top.top_document_query.concept_graphs_api.model.StoredPipelineConfiguration;
 import care.smith.top.top_document_query.concept_graphs_api.model.pipeline_response.PipelineFailEntity;
 import care.smith.top.top_document_query.concept_graphs_api.model.pipeline_response.PipelineResponseEntity;
 import jakarta.annotation.Nonnull;
@@ -104,6 +105,17 @@ public class ConceptGraphsService implements ContentService {
       return pipelineResponse.response(stringResponse).status(PipelineResponseStatus.SUCCESSFUL);
     }
     return pipelineResponse.response(stringResponse).status(PipelineResponseStatus.FAILED);
+  }
+
+  public Optional<StoredPipelineConfiguration> getStoredPipelineConfiguration(
+      String processId, String language) {
+    if (!cgApiEnabled || processId == null || processId.isBlank()) return Optional.empty();
+    try {
+      return pipelineManager.getStoredPipelineConfiguration(processId, language);
+    } catch (RuntimeException e) {
+      // Unavailable services and malformed legacy bindings are not verified input metadata.
+      return Optional.empty();
+    }
   }
 
   public String getPipelineConfig(String processId, String language) {

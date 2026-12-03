@@ -122,14 +122,17 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
     try {
       if (!neo4jFilterOn && !esFilterOn) {
         if (name == null || name.trim().isEmpty()) {
-          documentPage = adapter.getAllDocumentsPaged(page, true);
+          documentPage = adapter.getAllIndexedDocumentsPaged(page, true)
+              .map(hit -> DocumentService.attachReference(hit.document(), hit.reference()));
         } else {
           // ToDo: wildcard '*' is hard-coded into ElasticSearchAdapter method, so right now 'name'
           // becomes 'name*'
-          documentPage = adapter.getDocumentsByNamePaged(name, page, true);
+          documentPage = adapter.getIndexedDocumentsByNamePaged(name, page, true)
+              .map(hit -> DocumentService.attachReference(hit.document(), hit.reference()));
         }
       } else if (!neo4jFilterOn) {
-        documentPage = adapter.getDocumentsByIdsPaged(Set.copyOf(documentIds), page, true);
+        documentPage = adapter.getIndexedDocumentsByIdsPaged(Set.copyOf(documentIds), page, true)
+            .map(hit -> DocumentService.attachReference(hit.document(), hit.reference()));
       } else {
         String selectedSource = adapter.getConfig().getId();
         finalReferences.removeIf(ref -> !selectedSource.equals(ref.dataSourceId())

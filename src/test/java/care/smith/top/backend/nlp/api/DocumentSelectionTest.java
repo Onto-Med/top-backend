@@ -18,6 +18,7 @@ import care.smith.top.model.DocumentImport;
 import care.smith.top.model.QueryType;
 import care.smith.top.top_document_query.adapter.DocumentReference;
 import care.smith.top.top_document_query.adapter.IndexSelection;
+import care.smith.top.top_document_query.adapter.IndexedDocument;
 import care.smith.top.top_document_query.adapter.TextAdapter;
 import care.smith.top.top_document_query.adapter.config.TextAdapterConfig;
 import java.util.List;
@@ -26,6 +27,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.format.support.FormattingConversionService;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -57,7 +60,7 @@ class DocumentSelectionTest {
               IndexSelection.select(config, List.of(selectedIndex)).singleIndex();
               return scoped;
             });
-    when(scoped.getAllDocumentsPaged(anyInt(), anyBoolean())).thenReturn(Page.empty());
+    when(scoped.getAllIndexedDocumentsPaged(anyInt(), anyBoolean())).thenReturn(Page.empty());
     mvc =
         MockMvcBuilders.standaloneSetup(new DocumentApiController(delegate))
             .setConversionService(conversionService)
@@ -98,9 +101,39 @@ class DocumentSelectionTest {
   void explicitChoiceUsesScopedAdapterWithoutChangingConfiguration() throws Exception {
     mvc.perform(get("/api/document").param("dataSource", "source").param("index", "allowed"))
         .andExpect(status().isOk());
-    verify(scoped).getAllDocumentsPaged(0, true);
-    verify(root, never()).getAllDocumentsPaged(anyInt(), anyBoolean());
+    verify(scoped).getAllIndexedDocumentsPaged(0, true);
+    verify(root, never()).getAllIndexedDocumentsPaged(anyInt(), anyBoolean());
     assertArrayEquals(new String[] {"allowed"}, config.getIndex());
+  }
+
+  @Test
+  void ordinaryListingsPreserveConcreteHitReferencesAndPageMetadata() throws Exception {
+    var reference = new DocumentReference("source", "backing-index", "es-id");
+    for (String filter : List.of("", "name", "documentIds")) {
+      // Fresh DTO per branch: mapping one response must not mask missing mapping in another.
+      // Neither the selected alias nor the business/display ID is concrete hit identity.
+      var hit = new IndexedDocument(reference, new Document().id("business-id").name("Title"));
+      var page = new PageImpl<>(List.of(hit), PageRequest.of(0, 10), 23);
+      when(scoped.getAllIndexedDocumentsPaged(0, true)).thenReturn(page);
+      when(scoped.getIndexedDocumentsByNamePaged("Title", 0, true)).thenReturn(page);
+      when(scoped.getIndexedDocumentsByIdsPaged(Set.of("es-id"), 0, true)).thenReturn(page);
+      var request = get("/api/document").param("dataSource", "source").param("index", "allowed");
+      if (!filter.isEmpty()) request.param(filter, filter.equals("name") ? "Title" : "es-id");
+      mvc.perform(request)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content[0].id").value("es-id"))
+          .andExpect(jsonPath("$.content[0].name").value("Title"))
+          .andExpect(jsonPath("$.content[0].reference.dataSourceId").value("source"))
+          .andExpect(jsonPath("$.content[0].reference.index").value("backing-index"))
+          .andExpect(jsonPath("$.content[0].reference.documentId").value("es-id"))
+          .andExpect(jsonPath("$.totalElements").value(23));
+    }
+    verify(scoped).getAllIndexedDocumentsPaged(0, true);
+    verify(scoped).getIndexedDocumentsByNamePaged("Title", 0, true);
+    verify(scoped).getIndexedDocumentsByIdsPaged(Set.of("es-id"), 0, true);
+    verify(scoped, never()).getAllDocumentsPaged(anyInt(), anyBoolean());
+    verify(scoped, never()).getDocumentsByNamePaged(anyString(), anyInt(), anyBoolean());
+    verify(scoped, never()).getDocumentsByIdsPaged(anyCollection(), anyInt(), anyBoolean());
   }
 
   @Test

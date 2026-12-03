@@ -16,6 +16,8 @@ import care.smith.top.top_document_query.concept_graphs_api.model.FreshZipInput;
 import care.smith.top.top_document_query.concept_graphs_api.model.PipelineMultipartConfigurations;
 import care.smith.top.top_document_query.concept_graphs_api.model.ServerInputBinding;
 import care.smith.top.top_document_query.concept_graphs_api.model.StoredPipelineConfiguration;
+import care.smith.top.top_document_query.concept_graphs_api.model.StoredZipInputBinding;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Map;
@@ -67,7 +69,7 @@ class ConceptPipelineInputBindingTest {
   @Test
   void rejectsEveryInvalidIndexShapeBeforeFilesOrManager() {
     String[][] invalidIndexes = {
-      null, new String[0], new String[] {"a", "b"}, new String[] {null}, new String[] {"  "}
+      null, new String[0], new String[] {"a", "a"}, new String[] {null}, new String[] {"  "}
     };
     for (String[] indexes : invalidIndexes) {
       reset(documentQueryService, conceptGraphsService);
@@ -82,7 +84,7 @@ class ConceptPipelineInputBindingTest {
           delegate.startConceptGraphPipeline(
               "pipeline",
               "requested-source",
-              null,
+              "a",
               true,
               false,
               "en",
@@ -201,6 +203,7 @@ class ConceptPipelineInputBindingTest {
   void defaultServerMultipartPassesExactTrustedBindingAndConfigurations() throws Exception {
     ReflectionTestUtils.setField(delegate, "defaultDataSourceId", "requested-default");
     TextAdapterConfig adapter = completeAdapter("trusted\\source", " index\\value ");
+    when(adapter.getIndex()).thenReturn(new String[] {"other", " index\\value "});
     when(documentQueryService.getTextAdapterConfig("requested-default"))
         .thenReturn(Optional.of(adapter));
     File labels = file("labels.txt");
@@ -223,7 +226,7 @@ class ConceptPipelineInputBindingTest {
         delegate.startConceptGraphPipeline(
             "pipeline",
             null,
-            null,
+            " index\\value ",
             true,
             false,
             "en",
@@ -263,6 +266,7 @@ class ConceptPipelineInputBindingTest {
   @Test
   void jsonBindingUsesTrustedIdentityAndPreservesCallerFields() {
     TextAdapterConfig config = completeAdapter("trusted\\source", " index\\value ");
+    when(config.getIndex()).thenReturn(new String[] {"other", " index\\value "});
     when(documentQueryService.getTextAdapterConfig("requested-alias"))
         .thenReturn(Optional.of(config));
     when(conceptGraphsService.initPipeline(
@@ -296,6 +300,8 @@ class ConceptPipelineInputBindingTest {
             any(JSONObject.class));
     assertThat(binding.getValue().dataSourceId()).isEqualTo("trusted\\source");
     assertThat(binding.getValue().index()).isEqualTo(" index\\value ");
+    assertThat(body.getValue().getJSONObject("document_server").getString("index"))
+        .isEqualTo(binding.getValue().index());
     assertThat(body.getValue().getInt("custom")).isEqualTo(17);
     assertThat(body.getValue().getJSONObject("config").toMap())
         .containsExactlyInAnyOrderEntriesOf(Map.of("note", "a\\b", "keep", true));
@@ -321,6 +327,97 @@ class ConceptPipelineInputBindingTest {
     assertThat(projection.keySet()).containsExactly("config");
     assertThat(projection.getJSONObject("config").getJSONObject("graph").getDouble("threshold"))
         .isEqualTo(0.5);
+  }
+
+  @Test
+  void bothStartsRejectMissingBlankDisallowedRepeatedAndListShapedSelections() {
+    TextAdapterConfig config = completeAdapter("source", "one");
+    when(config.getIndex()).thenReturn(new String[] {"one", "two"});
+    when(documentQueryService.getTextAdapterConfig("source")).thenReturn(Optional.of(config));
+    for (String index : new String[] {null, "", "  ", "missing", "one,one", "one,two", "[\"one\"]"}) {
+      assertThat(delegate.startConceptGraphPipelineWithJson(index, "{}", "source").getStatusCode())
+          .isEqualTo(HttpStatus.BAD_REQUEST);
+      MultipartFile dataConfig = mock(MultipartFile.class);
+      assertThat(
+              delegate.startConceptGraphPipeline(
+                      "pipeline", "source", index, true, false, "en",
+                      null, null, dataConfig, null, null, null)
+                  .getStatusCode())
+          .isEqualTo(HttpStatus.BAD_REQUEST);
+      verifyNoInteractions(dataConfig);
+    }
+    verifyNoInteractions(conceptGraphsService);
+  }
+
+  @Test
+  void inputEndpointWhitelistsOnlyPersistedServerBinding() throws Exception {
+    var stored = new StoredPipelineConfiguration(
+        "unrelated-process-name", "en", new ServerInputBinding("source", "selected-alias"),
+        Map.of("password", "secret", "url", "http://private"));
+    when(conceptGraphsService.getStoredPipelineConfiguration("pipeline", null))
+        .thenReturn(Optional.of(stored));
+
+    var response = delegate.getConceptGraphPipelineInput("pipeline");
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    JSONObject json = new JSONObject(new ObjectMapper().writeValueAsString(response.getBody()));
+    assertThat(json.toMap()).containsExactlyInAnyOrderEntriesOf(
+        Map.of("kind", "server", "dataSourceId", "source", "index", "selected-alias"));
+    verify(conceptGraphsService).getStoredPipelineConfiguration("pipeline", null);
+  }
+
+  @Test
+  void inputEndpointRejectsMissingAndNonServerBindings() {
+    when(conceptGraphsService.getStoredPipelineConfiguration("pipeline", null))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(new StoredPipelineConfiguration(
+            "pipeline", "en", new StoredZipInputBinding("zip", "upload"), Map.of())));
+    assertThat(delegate.getConceptGraphPipelineInput("pipeline").getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(delegate.getConceptGraphPipelineInput("pipeline").getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  void typedAccessorUsesOwningManagerAndMapsMalformedOrUnavailableTo404() {
+    ConceptPipelineManager manager = mock(ConceptPipelineManager.class);
+    ConceptGraphsService service = new ConceptGraphsService("http://localhost:9010", true);
+    ReflectionTestUtils.setField(service, "pipelineManager", manager);
+    ReflectionTestUtils.setField(delegate, "conceptGraphsService", service);
+    var stored = new StoredPipelineConfiguration(
+        "pipeline", "en", new ServerInputBinding("source", "index"), Map.of());
+    when(manager.getStoredPipelineConfiguration("pipeline", null))
+        .thenReturn(Optional.of(stored))
+        .thenThrow(new IllegalArgumentException("malformed binding"))
+        .thenThrow(new org.springframework.web.reactive.function.client.WebClientRequestException(
+            new java.io.IOException("unavailable"), org.springframework.http.HttpMethod.GET,
+            java.net.URI.create("http://private"), new org.springframework.http.HttpHeaders()));
+
+    assertThat(service.getStoredPipelineConfiguration("pipeline", null)).contains(stored);
+    assertThat(delegate.getConceptGraphPipelineInput("pipeline").getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(delegate.getConceptGraphPipelineInput("pipeline").getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(service.getStoredPipelineConfiguration(null, null)).isEmpty();
+    assertThat(service.getStoredPipelineConfiguration(" ", null)).isEmpty();
+    verify(manager, times(3)).getStoredPipelineConfiguration("pipeline", null);
+    verifyNoMoreInteractions(manager);
+
+    ConceptGraphsService disabled = new ConceptGraphsService("http://localhost:9010", false);
+    ReflectionTestUtils.setField(disabled, "pipelineManager", manager);
+    assertThat(disabled.getStoredPipelineConfiguration("pipeline", null)).isEmpty();
+    verifyNoMoreInteractions(manager);
+  }
+
+  @Test
+  void legacyConfigurationEndpointStillReturnsOnlyConfigurationString() {
+    when(conceptGraphsService.getPipelineConfig("pipeline", "en"))
+        .thenReturn("{\"config\":{\"threshold\":0.5}}");
+    var response = delegate.getConceptGraphPipelineConfiguration("pipeline", "en");
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    JSONObject config = new JSONObject(response.getBody());
+    assertThat(config.keySet()).containsExactly("threshold");
+    assertThat(config.getDouble("threshold")).isEqualTo(0.5);
   }
 
   private TextAdapterConfig completeAdapter(String id, String index) {
