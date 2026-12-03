@@ -12,6 +12,7 @@ import care.smith.top.model.PipelineResponse;
 import care.smith.top.model.PipelineResponseStatus;
 import care.smith.top.top_document_query.adapter.config.TextAdapterConfig;
 import care.smith.top.top_document_query.concept_graphs_api.ConceptPipelineManager;
+import care.smith.top.top_document_query.concept_graphs_api.model.DefaultPipelineConfiguration;
 import care.smith.top.top_document_query.concept_graphs_api.model.FreshZipInput;
 import care.smith.top.top_document_query.concept_graphs_api.model.PipelineMultipartConfigurations;
 import care.smith.top.top_document_query.concept_graphs_api.model.ServerInputBinding;
@@ -306,6 +307,42 @@ class ConceptPipelineInputBindingTest {
     assertThat(body.getValue().getJSONObject("config").toMap())
         .containsExactlyInAnyOrderEntriesOf(Map.of("note", "a\\b", "keep", true));
     assertThat(body.getValue().has("input")).isFalse();
+  }
+
+  @Test
+  void configurationEditorUsesLanguageDefaultsOnlyWhenProcessIdIsAbsent() throws Exception {
+    ConceptPipelineManager manager = mock(ConceptPipelineManager.class);
+    ConceptGraphsService service = new ConceptGraphsService("http://localhost:9010", true);
+    ReflectionTestUtils.setField(service, "pipelineManager", manager);
+    ReflectionTestUtils.setField(delegate, "conceptGraphsService", service);
+    ObjectMapper mapper = new ObjectMapper();
+    for (String language : new String[] {"en", "de"}) {
+      var defaults = mapper.readValue(
+          "{\"name\":\"default\",\"language\":\"" + language
+              + "\",\"config\":{\"data\":{\"language\":\"" + language + "\"},\"graph\":{}}}",
+          DefaultPipelineConfiguration.class);
+      when(manager.getDefaultPipelineConfiguration(language)).thenReturn(Optional.of(defaults));
+      var response = delegate.getConceptGraphPipelineConfiguration(null, language);
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+      JSONObject config = new JSONObject(response.getBody());
+      assertThat(config.keySet()).containsExactlyInAnyOrder("data", "graph");
+      assertThat(config.getJSONObject("data").getString("language")).isEqualTo(language);
+      verify(manager).getDefaultPipelineConfiguration(language);
+    }
+    verifyNoMoreInteractions(manager);
+  }
+
+  @Test
+  void missingStoredConfigurationDoesNotSubstituteDefaults() {
+    ConceptPipelineManager manager = mock(ConceptPipelineManager.class);
+    ConceptGraphsService service = new ConceptGraphsService("http://localhost:9010", true);
+    ReflectionTestUtils.setField(service, "pipelineManager", manager);
+    ReflectionTestUtils.setField(delegate, "conceptGraphsService", service);
+    when(manager.getStoredPipelineConfiguration("legacy", "en")).thenReturn(Optional.empty());
+    assertThat(delegate.getConceptGraphPipelineConfiguration("legacy", "en").getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    verify(manager).getStoredPipelineConfiguration("legacy", "en");
+    verifyNoMoreInteractions(manager);
   }
 
   @Test

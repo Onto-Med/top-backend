@@ -119,6 +119,12 @@ public class ConceptGraphsService implements ContentService {
   }
 
   public String getPipelineConfig(String processId, String language) {
+    if (processId == null) {
+      return pipelineManager
+          .getDefaultPipelineConfiguration(language)
+          .map(configuration -> new JSONObject(Map.of("config", configuration.config())).toString())
+          .orElse("{}");
+    }
     return pipelineManager
         .getStoredPipelineConfiguration(processId, language)
         .map(configuration -> new JSONObject(Map.of("config", configuration.config())).toString())
