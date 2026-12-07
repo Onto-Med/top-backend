@@ -1,7 +1,5 @@
 package care.smith.top.backend.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import care.smith.top.backend.service.nlp.DocumentQueryService;
 import care.smith.top.backend.service.nlp.QueryExpansionService;
 import care.smith.top.model.*;
@@ -13,6 +11,8 @@ import care.smith.top.top_document_query.concept_graphs_api.model.QueryExpansion
 import care.smith.top.top_document_query.query_expansion.QueryExpansionExpressionCompiler;
 import care.smith.top.top_document_query.query_expansion.QueryExpansionRelationStrategyResolver;
 import care.smith.top.top_document_query.query_expansion.QueryExpansionStrategy;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,11 +44,10 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     List<QueryExpansionProfile> profiles =
         queryExpansionService
             .getProfiles()
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Query-expansion profiles not found or Concept Graphs API unavailable."))
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Query-expansion profiles not found or Concept Graphs API unavailable."))
             .stream()
             .map(this::toApiProfile)
             .collect(Collectors.toList());
@@ -61,11 +60,10 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     QueryExpansionProfileEntity profile =
         queryExpansionService
             .getProfile(profileName)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Query-expansion profile not found or Concept Graphs API unavailable."));
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Query-expansion profile not found or Concept Graphs API unavailable."));
     return ResponseEntity.ok(toApiProfile(profile));
   }
 
@@ -76,7 +74,8 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     QueryExpansionConfig queryExpansion = getQueryExpansionConfig(dataSourceId);
     String profileName = request.getProfileName();
     if (profileName == null || profileName.isBlank()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query-expansion profileName is required.");
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Query-expansion profileName is required.");
     }
     QueryExpansionContext context = getQueryExpansionContext(profileName, queryExpansion);
     Map<String, Object> rawRequest = SNAKE_CASE_OBJECT_MAPPER.convertValue(request, Map.class);
@@ -94,11 +93,10 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     Map<String, Object> rawResponse =
         queryExpansionService
             .expand(rawRequest, context.profileName(), allowedRelationIds, relationDefinitions)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Query expansion failed or Concept Graphs API unavailable."));
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Query expansion failed or Concept Graphs API unavailable."));
 
     QueryExpansionResponse response =
         SNAKE_CASE_OBJECT_MAPPER.convertValue(
@@ -126,11 +124,10 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     QueryExpansionProfileEntity profile =
         queryExpansionService
             .getProfile(profileName)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Query-expansion profile not found or Concept Graphs API unavailable."));
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Query-expansion profile not found or Concept Graphs API unavailable."));
 
     return new QueryExpansionContext(profileName, profile, profile.getRelations(), queryExpansion);
   }
@@ -166,7 +163,8 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
 
   private List<String> getDefaultCategories(QueryExpansionProfileEntity profile) {
     try {
-      Object defaultCategories = profile.getClass().getMethod("getDefaultCategories").invoke(profile);
+      Object defaultCategories =
+          profile.getClass().getMethod("getDefaultCategories").invoke(profile);
       if (defaultCategories instanceof List<?> categoryList) {
         return categoryList.stream()
             .filter(String.class::isInstance)
@@ -201,7 +199,10 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
 
   private void setDefaultRelations(QueryExpansionProfile profile, List<String> defaultRelations) {
     try {
-      profile.getClass().getMethod("defaultRelations", List.class).invoke(profile, defaultRelations);
+      profile
+          .getClass()
+          .getMethod("defaultRelations", List.class)
+          .invoke(profile, defaultRelations);
     } catch (ReflectiveOperationException ignored) {
       // Older top-api snapshots did not expose default relations yet.
     }
@@ -278,34 +279,33 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
       List<Map<String, Object>> relationMappings) {
     Map<String, QueryExpansionProfileRelationEntity> relationById =
         requestedRelations.stream()
-            .collect(Collectors.toMap(QueryExpansionProfileRelationEntity::getId, relation -> relation));
+            .collect(
+                Collectors.toMap(QueryExpansionProfileRelationEntity::getId, relation -> relation));
 
     if (relationMappings.isEmpty()) {
       return requestedRelations.stream()
-          .map(
-              relation ->
-                  toConceptGraphsRelationDefinition(
-                      relation, relation.getSourceCategories(), relation.getTargetCategories()))
+          .map(relation ->
+              toConceptGraphsRelationDefinition(
+                  relation, relation.getSourceCategories(), relation.getTargetCategories()))
           .collect(Collectors.toList());
     }
 
     return relationMappings.stream()
-        .map(
-            mapping -> {
-              String relationId = getRelationMappingRelationId(mapping);
-              QueryExpansionProfileRelationEntity relation = relationById.get(relationId);
-              if (relation == null) return null;
-              List<String> sourceCategoryIds =
-                  filterAllowedCategories(
-                      getStringList(mapping, "sourceCategoryIds", "source_category_ids"),
-                      relation.getSourceCategories());
-              List<String> targetCategoryIds =
-                  filterAllowedCategories(
-                      getStringList(mapping, "targetCategoryIds", "target_category_ids"),
-                      relation.getTargetCategories());
-              if (sourceCategoryIds.isEmpty() || targetCategoryIds.isEmpty()) return null;
-              return toConceptGraphsRelationDefinition(relation, sourceCategoryIds, targetCategoryIds);
-            })
+        .map(mapping -> {
+          String relationId = getRelationMappingRelationId(mapping);
+          QueryExpansionProfileRelationEntity relation = relationById.get(relationId);
+          if (relation == null) return null;
+          List<String> sourceCategoryIds =
+              filterAllowedCategories(
+                  getStringList(mapping, "sourceCategoryIds", "source_category_ids"),
+                  relation.getSourceCategories());
+          List<String> targetCategoryIds =
+              filterAllowedCategories(
+                  getStringList(mapping, "targetCategoryIds", "target_category_ids"),
+                  relation.getTargetCategories());
+          if (sourceCategoryIds.isEmpty() || targetCategoryIds.isEmpty()) return null;
+          return toConceptGraphsRelationDefinition(relation, sourceCategoryIds, targetCategoryIds);
+        })
         .filter(Objects::nonNull)
         .collect(Collectors.toList());
   }
@@ -316,7 +316,8 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     return relationId instanceof String stringValue ? stringValue : null;
   }
 
-  private List<String> getStringList(Map<String, Object> mapping, String camelKey, String snakeKey) {
+  private List<String> getStringList(
+      Map<String, Object> mapping, String camelKey, String snakeKey) {
     Object value = mapping.get(camelKey);
     if (value == null) value = mapping.get(snakeKey);
     if (!(value instanceof List<?> valueList)) return Collections.emptyList();
@@ -361,7 +362,8 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
         SingleConcept categoryDraft =
             getOrCreateCategoryDraft(
                 concept.getCategory(), language, sourceConcept, categoryDraftsByCategory, context);
-        SingleConcept draft = createSingleConceptDraft(getConceptTitle(concept), language, categoryDraft);
+        SingleConcept draft =
+            createSingleConceptDraft(getConceptTitle(concept), language, categoryDraft);
         termDraftsByKey.put(concept.getId(), draft);
         draftIdByConceptGraphId.put(concept.getId(), draft.getId());
         draftTitleById.put(draft.getId(), getTitleText(draft));
@@ -372,25 +374,24 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
       response
           .getExpansions()
           .values()
-          .forEach(
-              candidates ->
-                  candidates.forEach(
-                      candidate -> {
-                        String term = candidate.getTerm();
-                        if (term == null || term.isBlank() || isSynonymCategory(candidate.getCategory())) return;
-                        SingleConcept categoryDraft =
-                            getOrCreateCategoryDraft(
-                                candidate.getCategory(),
-                                language,
-                                sourceConcept,
-                                categoryDraftsByCategory,
-                                context);
-                        String key = candidate.getCategory() + ":" + term.toLowerCase();
-                        termDraftsByKey.putIfAbsent(
-                            key, createSingleConceptDraft(term, language, categoryDraft));
-                        SingleConcept draft = termDraftsByKey.get(key);
-                        draftTitleById.put(draft.getId(), getTitleText(draft));
-                      }));
+          .forEach(candidates ->
+              candidates.forEach(candidate -> {
+                String term = candidate.getTerm();
+                if (term == null || term.isBlank() || isSynonymCategory(candidate.getCategory()))
+                  return;
+                SingleConcept categoryDraft =
+                    getOrCreateCategoryDraft(
+                        candidate.getCategory(),
+                        language,
+                        sourceConcept,
+                        categoryDraftsByCategory,
+                        context);
+                String key = candidate.getCategory() + ":" + term.toLowerCase();
+                termDraftsByKey.putIfAbsent(
+                    key, createSingleConceptDraft(term, language, categoryDraft));
+                SingleConcept draft = termDraftsByKey.get(key);
+                draftTitleById.put(draft.getId(), getTitleText(draft));
+              }));
     }
 
     categoryDraftsByCategory
@@ -432,7 +433,8 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
         id -> createSingleConceptDraft(getCategoryLabel(id, context), language, sourceConcept));
   }
 
-  private SingleConcept createSingleConceptDraft(String title, String language, SingleConcept superConcept) {
+  private SingleConcept createSingleConceptDraft(
+      String title, String language, SingleConcept superConcept) {
     SingleConcept draft =
         new SingleConcept()
             .id(UUID.randomUUID().toString())
@@ -454,11 +456,10 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     if (context.profile().getCategories() == null) return categoryId;
     return context.profile().getCategories().stream()
         .filter(category -> categoryId.equals(category.getId()))
-        .map(
-            category ->
-                category.getLabel() == null || category.getLabel().isBlank()
-                    ? category.getId()
-                    : category.getLabel())
+        .map(category ->
+            category.getLabel() == null || category.getLabel().isBlank()
+                ? category.getId()
+                : category.getLabel())
         .findFirst()
         .orElse(categoryId);
   }
@@ -474,38 +475,37 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
       SingleConcept sourceConcept) {
     if (response.getRelations() == null) return Collections.emptyList();
 
-    Map<String, QueryExpansionRelationConfig> legacyRelationConfigById = context.config().getRelations();
+    Map<String, QueryExpansionRelationConfig> legacyRelationConfigById =
+        context.config().getRelations();
     return response.getRelations().stream()
-        .map(
-            relation -> {
-              String resolvedSourceDraftId = draftIdByConceptGraphId.get(relation.getSourceConceptId());
-              if (resolvedSourceDraftId == null) resolvedSourceDraftId = sourceConceptId;
-              String targetDraftId = draftIdByConceptGraphId.get(relation.getTargetConceptId());
-              if (targetDraftId == null && singleDraftsByKey.size() == 1) {
-                targetDraftId = singleDraftsByKey.values().iterator().next().getId();
-              }
-              Optional<QueryExpansionStrategy> strategy =
-                  getRelationStrategy(relation.getRelation(), legacyRelationConfigById);
-              if (resolvedSourceDraftId == null || targetDraftId == null || strategy.isEmpty()) {
-                return null;
-              }
-              String finalSourceDraftId = resolvedSourceDraftId;
-              String finalTargetDraftId = targetDraftId;
-              return QueryExpansionExpressionCompiler
-                  .compileRelation(strategy.get(), finalSourceDraftId, finalTargetDraftId)
-                  .map(
-                      expression ->
-                          createCompositeConceptDraft(
-                              getRelationLabel(relation.getRelation(), context),
-                              finalSourceDraftId,
-                              finalTargetDraftId,
-                              getDisplayTitle(finalSourceDraftId, draftTitleById),
-                              getDisplayTitle(finalTargetDraftId, draftTitleById),
-                              expression,
-                              language,
-                              sourceConcept))
-                  .orElse(null);
-            })
+        .map(relation -> {
+          String resolvedSourceDraftId = draftIdByConceptGraphId.get(relation.getSourceConceptId());
+          if (resolvedSourceDraftId == null) resolvedSourceDraftId = sourceConceptId;
+          String targetDraftId = draftIdByConceptGraphId.get(relation.getTargetConceptId());
+          if (targetDraftId == null && singleDraftsByKey.size() == 1) {
+            targetDraftId = singleDraftsByKey.values().iterator().next().getId();
+          }
+          Optional<QueryExpansionStrategy> strategy =
+              getRelationStrategy(relation.getRelation(), legacyRelationConfigById);
+          if (resolvedSourceDraftId == null || targetDraftId == null || strategy.isEmpty()) {
+            return null;
+          }
+          String finalSourceDraftId = resolvedSourceDraftId;
+          String finalTargetDraftId = targetDraftId;
+          return QueryExpansionExpressionCompiler.compileRelation(
+                  strategy.get(), finalSourceDraftId, finalTargetDraftId)
+              .map(expression ->
+                  createCompositeConceptDraft(
+                      getRelationLabel(relation.getRelation(), context),
+                      finalSourceDraftId,
+                      finalTargetDraftId,
+                      getDisplayTitle(finalSourceDraftId, draftTitleById),
+                      getDisplayTitle(finalTargetDraftId, draftTitleById),
+                      expression,
+                      language,
+                      sourceConcept))
+              .orElse(null);
+        })
         .filter(Objects::nonNull)
         .toList();
   }
@@ -548,8 +548,7 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
     if (sourceConcept != null) draft.superConcepts(List.of(sourceConcept));
     draft.descriptions(
         List.of(
-            localisableText(
-                language, sourceTitle + " --" + relationLabel + "--> " + targetTitle)));
+            localisableText(language, sourceTitle + " --" + relationLabel + "--> " + targetTitle)));
     return draft;
   }
 
@@ -589,9 +588,9 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
   private Object normalizeSnakeCaseKeys(Object value) {
     if (value instanceof Map<?, ?> map) {
       Map<String, Object> normalized = new LinkedHashMap<>();
-      map.forEach(
-          (key, nestedValue) ->
-              normalized.put(snakeToLowerCamel(String.valueOf(key)), normalizeSnakeCaseKeys(nestedValue)));
+      map.forEach((key, nestedValue) ->
+          normalized.put(
+              snakeToLowerCamel(String.valueOf(key)), normalizeSnakeCaseKeys(nestedValue)));
       return normalized;
     }
     if (value instanceof List<?> list) {

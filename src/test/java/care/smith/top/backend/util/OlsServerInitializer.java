@@ -34,16 +34,15 @@ public class OlsServerInitializer
     olsServer.createContext("/api/select", new ResourceHttpHandler("/ols4_fixtures/select.json"));
     olsServer.createContext(
         "/api/ontologies/test/terms",
-        new ResourcePathHttpHandler(
-            path -> {
-              boolean hierarchicalChildren =
-                  path.getFileName().toString().equals("hierarchicalChildren");
-              Path realPath = hierarchicalChildren ? path.getParent() : path;
-              Path resourceRootPath =
-                  Path.of("/ols4_fixtures", hierarchicalChildren ? "terms_hierarchy" : "terms");
-              Path relativeUriPath = Path.of("/api/ontologies/test/terms").relativize(realPath);
-              return resourceRootPath.resolve(relativeUriPath + ".json");
-            }));
+        new ResourcePathHttpHandler(path -> {
+          boolean hierarchicalChildren =
+              path.getFileName().toString().equals("hierarchicalChildren");
+          Path realPath = hierarchicalChildren ? path.getParent() : path;
+          Path resourceRootPath =
+              Path.of("/ols4_fixtures", hierarchicalChildren ? "terms_hierarchy" : "terms");
+          Path relativeUriPath = Path.of("/api/ontologies/test/terms").relativize(realPath);
+          return resourceRootPath.resolve(relativeUriPath + ".json");
+        }));
     olsServer.start();
 
     TestPropertyValues.of(

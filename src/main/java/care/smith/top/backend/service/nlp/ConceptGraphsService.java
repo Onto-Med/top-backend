@@ -58,18 +58,16 @@ public class ConceptGraphsService implements ContentService {
   public Map<String, ConceptGraphStat> getAllConceptGraphStatistics(String processName) {
     return pipelineManager
         .getGraphStatisticsForProcess(processName)
-        .map(
-            statistics -> {
-              if (statistics.getConceptGraphs() == null)
-                return new HashMap<String, ConceptGraphStat>();
-              return Arrays.stream(statistics.getConceptGraphs())
-                  .map(GraphStatsEntity::toApiModel)
-                  .collect(
-                      Collectors.toMap(
-                          ConceptGraphStat::getId,
-                          Function.identity(),
-                          (existing, replacement) -> existing));
-            })
+        .map(statistics -> {
+          if (statistics.getConceptGraphs() == null) return new HashMap<String, ConceptGraphStat>();
+          return Arrays.stream(statistics.getConceptGraphs())
+              .map(GraphStatsEntity::toApiModel)
+              .collect(
+                  Collectors.toMap(
+                      ConceptGraphStat::getId,
+                      Function.identity(),
+                      (existing, replacement) -> existing));
+        })
         .orElseGet(HashMap::new);
   }
 

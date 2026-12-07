@@ -46,15 +46,14 @@ public class DocumentService implements ContentService {
 
   public long textAdaptersDocumentCount() {
     return getDocumentQueryService().getTextAdapterConfigs().stream()
-        .map(
-            c -> {
-              try {
-                TextAdapter adapter = TextAdapter.getInstance(c);
-                return adapter.count();
-              } catch (Exception e) {
-                return 0L;
-              }
-            })
+        .map(c -> {
+          try {
+            TextAdapter adapter = TextAdapter.getInstance(c);
+            return adapter.count();
+          } catch (Exception e) {
+            return 0L;
+          }
+        })
         .filter(Objects::nonNull)
         .mapToLong(Long::longValue)
         .reduce(Long::sum)
@@ -87,15 +86,14 @@ public class DocumentService implements ContentService {
     if (Objects.equals(gatheringMode, DocumentGatheringMode.INTERSECTION)) {
       Map<String, DocumentNodeEntity> hashMapDocuments = new HashMap<>();
       List<Set<String>> listOfSets = new ArrayList<>();
-      conceptIds.forEach(
-          conceptId -> {
-            List<DocumentNodeEntity> dneList =
-                getDocumentNodeRepository()
-                    .getDocumentsForConceptIds(Set.of(conceptId), corpusId, exemplarOnly);
-            listOfSets.add(
-                dneList.stream().map(DocumentNodeEntity::documentId).collect(Collectors.toSet()));
-            dneList.forEach(dne -> hashMapDocuments.put(dne.documentId(), dne));
-          });
+      conceptIds.forEach(conceptId -> {
+        List<DocumentNodeEntity> dneList =
+            getDocumentNodeRepository()
+                .getDocumentsForConceptIds(Set.of(conceptId), corpusId, exemplarOnly);
+        listOfSets.add(
+            dneList.stream().map(DocumentNodeEntity::documentId).collect(Collectors.toSet()));
+        dneList.forEach(dne -> hashMapDocuments.put(dne.documentId(), dne));
+      });
       return listOfSets.stream()
           .skip(1)
           .collect(() -> listOfSets.get(0), Set::retainAll, Set::retainAll)

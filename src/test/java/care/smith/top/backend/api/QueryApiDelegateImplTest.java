@@ -105,11 +105,10 @@ class QueryApiDelegateImplTest extends AbstractJpaTest {
 
     assertThat(queryApi.getOrganisationDataSources(organisation.getId(), null).getBody())
         .isNotNull()
-        .allSatisfy(
-            ds -> {
-              assertThat(ds.getId()).isEqualTo(dataSource.getId());
-              assertThat(ds.getQueryType()).isEqualTo(QueryType.PHENOTYPE);
-            });
+        .allSatisfy(ds -> {
+          assertThat(ds.getId()).isEqualTo(dataSource.getId());
+          assertThat(ds.getQueryType()).isEqualTo(QueryType.PHENOTYPE);
+        });
 
     assertThat(
             queryApi
@@ -131,5 +130,4 @@ class QueryApiDelegateImplTest extends AbstractJpaTest {
         .isNotNull()
         .isEmpty();
   }
-
 }

@@ -37,10 +37,9 @@ public class DocumentRepresentation {
       Integer tagPriority) {
     this.document = document;
     Integer hash = (startTag + endTag).hashCode();
-    documentOffsets.forEach(
-        offset ->
-            offsetHighlightMap.put(
-                hash, new HashMap<>(Map.of(offset, new Tag(startTag, endTag, tagPriority)))));
+    documentOffsets.forEach(offset ->
+        offsetHighlightMap.put(
+            hash, new HashMap<>(Map.of(offset, new Tag(startTag, endTag, tagPriority)))));
   }
 
   public Document getDocument() {
@@ -99,12 +98,11 @@ public class DocumentRepresentation {
 
   public DocumentRepresentation addHighlightForOffsetsFromString(
       Iterable<String> offsets, String delimiter, Integer tagPriority) {
-    offsets.forEach(
-        off -> {
-          DocumentOffset offset = DocumentOffset.of(off, delimiter);
-          if (offset != null)
-            addHighlightForOffset(offset, defaultStartTag, defaultEndTag, tagPriority);
-        });
+    offsets.forEach(off -> {
+      DocumentOffset offset = DocumentOffset.of(off, delimiter);
+      if (offset != null)
+        addHighlightForOffset(offset, defaultStartTag, defaultEndTag, tagPriority);
+    });
     return this;
   }
 
@@ -152,11 +150,10 @@ public class DocumentRepresentation {
             .collect(Collectors.toCollection(ArrayList::new));
     filterAndAdjustOffsets(allOffsets);
     StringBuilder textBuilder = new StringBuilder(getDocument().getText());
-    allOffsets.forEach(
-        entry -> {
-          textBuilder.insert(entry.getKey().getEnd(), entry.getValue().getEndTag());
-          textBuilder.insert(entry.getKey().getBegin(), entry.getValue().getStartTag());
-        });
+    allOffsets.forEach(entry -> {
+      textBuilder.insert(entry.getKey().getEnd(), entry.getValue().getEndTag());
+      textBuilder.insert(entry.getKey().getBegin(), entry.getValue().getStartTag());
+    });
 
     return textBuilder.toString();
   }

@@ -69,11 +69,10 @@ public class RepositoryService implements ContentService {
     OrganisationDao organisation =
         organisationRepository
             .findById(organisationId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        String.format("Organisation '%s' does not exist!", organisationId)));
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    String.format("Organisation '%s' does not exist!", organisationId)));
 
     RepositoryDao repository = new RepositoryDao(data).organisation(organisation);
 
@@ -215,46 +214,42 @@ public class RepositoryService implements ContentService {
     List<TestReport> reports =
         new ArrayList<>(
             expectedResults.stream()
-                .map(
-                    er -> {
-                      DateTimeRestriction dateRange =
-                          er.getEncounter() != null ? er.getEncounter().toDateRange() : null;
-                      List<care.smith.top.model.Value> values =
-                          Objects.requireNonNullElse(
-                                  resultSet.getValues(er.getEncounterId(), er.getPhenotypeId()),
-                                  new PhenotypeValues(er.getPhenotypeId()))
-                              .getValues(dateRange);
+                .map(er -> {
+                  DateTimeRestriction dateRange =
+                      er.getEncounter() != null ? er.getEncounter().toDateRange() : null;
+                  List<care.smith.top.model.Value> values =
+                      Objects.requireNonNullElse(
+                              resultSet.getValues(er.getEncounterId(), er.getPhenotypeId()),
+                              new PhenotypeValues(er.getPhenotypeId()))
+                          .getValues(dateRange);
 
-                      care.smith.top.model.Value actual = null;
-                      if (values != null) {
-                        actual = values.stream().findFirst().orElse(null);
-                      }
+                  care.smith.top.model.Value actual = null;
+                  if (values != null) {
+                    actual = values.stream().findFirst().orElse(null);
+                  }
 
-                      return er.toReport(actual);
-                    })
+                  return er.toReport(actual);
+                })
                 .toList());
 
     List<TestReport> remaining =
         resultSet.getPhenotypes().stream()
-            .flatMap(
-                p ->
-                    p.values().stream()
-                        .filter(v -> projectionIds.contains(v.getPhenotypeName()))
-                        .flatMap(v -> toTestReport(dataSourceId, p.getSubjectId(), v)))
+            .flatMap(p ->
+                p.values().stream()
+                    .filter(v -> projectionIds.contains(v.getPhenotypeName()))
+                    .flatMap(v -> toTestReport(dataSourceId, p.getSubjectId(), v)))
             .sorted(Comparator.comparing(TestReport::getSubjectId))
             .toList();
 
     for (TestReport a : remaining) {
       boolean isPresent =
           reports.stream()
-              .noneMatch(
-                  e ->
-                      (e.getSubjectId() == null
-                              || Objects.equals(a.getSubjectId(), e.getSubjectId()))
-                          && (e.getEncounterId() == null
-                              || Objects.equals(a.getEncounterId(), e.getEncounterId()))
-                          && Objects.equals(a.getEntityId(), e.getEntityId())
-                          && isEqual(a.getActual(), e.getActual()));
+              .noneMatch(e ->
+                  (e.getSubjectId() == null || Objects.equals(a.getSubjectId(), e.getSubjectId()))
+                      && (e.getEncounterId() == null
+                          || Objects.equals(a.getEncounterId(), e.getEncounterId()))
+                      && Objects.equals(a.getEntityId(), e.getEntityId())
+                      && isEqual(a.getActual(), e.getActual()));
       if (isPresent) reports.add(a);
     }
 
@@ -280,17 +275,15 @@ public class RepositoryService implements ContentService {
         encounterRepository.findByEncounterKeyDataSourceIdAndEncounterKeyEncounterId(
             dataSourceId, encounterId);
     return phenotypeValues.values().stream()
-        .flatMap(
-            v ->
-                v.stream()
-                    .map(
-                        w ->
-                            new TestReport(
-                                    null,
-                                    phenotypeValues.getPhenotypeName(),
-                                    encounter.map(EncounterDao::getSubjectId).orElse(null),
-                                    encounterId,
-                                    null)
-                                .actual(w)));
+        .flatMap(v ->
+            v.stream()
+                .map(w ->
+                    new TestReport(
+                            null,
+                            phenotypeValues.getPhenotypeName(),
+                            encounter.map(EncounterDao::getSubjectId).orElse(null),
+                            encounterId,
+                            null)
+                        .actual(w)));
   }
 }

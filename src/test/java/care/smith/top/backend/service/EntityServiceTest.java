@@ -50,12 +50,11 @@ class EntityServiceTest extends AbstractJpaTest {
     assertThat(
             entityService.getEntitiesByRepositoryId(
                 organisation.getId(), repository2.getId(), null, null, null, null, null, 1))
-        .allSatisfy(
-            e -> {
-              assertThat(e.getId()).isNotEqualTo(phenotype.getId());
-              assertThat(e.getEntityType()).isEqualTo(phenotype.getEntityType());
-              assertThat(((Phenotype) e).getDataType()).isEqualTo(phenotype.getDataType());
-            })
+        .allSatisfy(e -> {
+          assertThat(e.getId()).isNotEqualTo(phenotype.getId());
+          assertThat(e.getEntityType()).isEqualTo(phenotype.getEntityType());
+          assertThat(((Phenotype) e).getDataType()).isEqualTo(phenotype.getDataType());
+        })
         .size()
         .isEqualTo(1);
   }
@@ -126,29 +125,25 @@ class EntityServiceTest extends AbstractJpaTest {
             subConcept,
             compositeConcept);
 
-    assertThatCode(
-            () ->
-                entityService.createEntities(organisation.getId(), repository.getId(), bulk, null))
+    assertThatCode(() ->
+            entityService.createEntities(organisation.getId(), repository.getId(), bulk, null))
         .doesNotThrowAnyException();
     assertThat(entityService.count()).isEqualTo(9);
-    assertThatThrownBy(
-            () ->
-                entityService.loadEntity(
-                    organisation.getId(), repository.getId(), invalidCategory.getId(), null))
+    assertThatThrownBy(() ->
+            entityService.loadEntity(
+                organisation.getId(), repository.getId(), invalidCategory.getId(), null))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
     assertThat(
             entityService.loadEntity(
                 organisation.getId(), repository.getId(), compositePhenotype.getId(), null))
-        .satisfies(
-            e ->
-                assertThat(((Phenotype) e).getExpression())
-                    .isNotNull()
-                    .satisfies(
-                        ex ->
-                            assertThat(ex.getEntityId())
-                                .isNotNull()
-                                .isNotEqualTo(singlePhenotype.getId())));
+        .satisfies(e ->
+            assertThat(((Phenotype) e).getExpression())
+                .isNotNull()
+                .satisfies(ex ->
+                    assertThat(ex.getEntityId())
+                        .isNotNull()
+                        .isNotEqualTo(singlePhenotype.getId())));
   }
 
   @Test
@@ -183,52 +178,48 @@ class EntityServiceTest extends AbstractJpaTest {
     ForkingInstruction forkingInstruction =
         new ForkingInstruction(organisation.getId(), repository1.getId());
 
-    assertThatThrownBy(
-            () ->
-                entityService.createFork(
-                    organisation.getId(),
-                    repository1.getId(),
-                    origin.getId(),
-                    forkingInstruction,
-                    null,
-                    null))
+    assertThatThrownBy(() ->
+            entityService.createFork(
+                organisation.getId(),
+                repository1.getId(),
+                origin.getId(),
+                forkingInstruction,
+                null,
+                null))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_ACCEPTABLE);
 
-    assertThatCode(
-            () ->
-                entityService.createFork(
-                    organisation.getId(),
-                    repository1.getId(),
-                    origin.getId(),
-                    forkingInstruction.repositoryId(repository2.getId()),
-                    null,
-                    null))
+    assertThatCode(() ->
+            entityService.createFork(
+                organisation.getId(),
+                repository1.getId(),
+                origin.getId(),
+                forkingInstruction.repositoryId(repository2.getId()),
+                null,
+                null))
         .doesNotThrowAnyException();
 
-    assertThatCode(
-            () ->
-                entityService.createFork(
-                    organisation.getId(),
-                    repository1.getId(),
-                    origin.getId(),
-                    forkingInstruction.repositoryId(repository3.getId()),
-                    null,
-                    null))
+    assertThatCode(() ->
+            entityService.createFork(
+                organisation.getId(),
+                repository1.getId(),
+                origin.getId(),
+                forkingInstruction.repositoryId(repository3.getId()),
+                null,
+                null))
         .doesNotThrowAnyException();
 
     assertThat(
             entityService.getForkingStats(
                 organisation.getId(), repository1.getId(), origin.getId(), null))
         .isNotNull()
-        .satisfies(
-            s ->
-                assertThat(s.getForks())
-                    .isNotEmpty()
-                    .anyMatch(f -> repository2.getId().equals(f.getRepository().getId()))
-                    .anyMatch(f -> repository3.getId().equals(f.getRepository().getId()))
-                    .size()
-                    .isEqualTo(2));
+        .satisfies(s ->
+            assertThat(s.getForks())
+                .isNotEmpty()
+                .anyMatch(f -> repository2.getId().equals(f.getRepository().getId()))
+                .anyMatch(f -> repository3.getId().equals(f.getRepository().getId()))
+                .size()
+                .isEqualTo(2));
 
     Optional<EntityDao> fork1 =
         entityRepository.findAllByRepositoryId(repository2.getId(), Pageable.unpaged()).stream()
@@ -236,10 +227,9 @@ class EntityServiceTest extends AbstractJpaTest {
     assertThat(fork1).isPresent();
 
     origin.addTitlesItem(new LocalisableText("de", "Titel"));
-    assertThatCode(
-            () ->
-                entityService.updateEntityById(
-                    organisation.getId(), repository1.getId(), origin.getId(), origin, null))
+    assertThatCode(() ->
+            entityService.updateEntityById(
+                organisation.getId(), repository1.getId(), origin.getId(), origin, null))
         .doesNotThrowAnyException();
 
     assertThat(
@@ -257,18 +247,16 @@ class EntityServiceTest extends AbstractJpaTest {
             entityRepository.findByRepositoryIdAndOriginId(
                 forkingInstruction.getRepositoryId(), origin.getId()))
         .isPresent()
-        .satisfies(
-            f -> {
-              assertThat(f.isPresent()).isTrue();
-              assertThat(f.get().getCurrentVersion().getVersion()).isEqualTo(2);
-            });
+        .satisfies(f -> {
+          assertThat(f.isPresent()).isTrue();
+          assertThat(f.get().getCurrentVersion().getVersion()).isEqualTo(2);
+        });
 
     assertThat(entityVersionRepository.findAll()).isNotEmpty().size().isEqualTo(5);
 
-    assertThatCode(
-            () ->
-                entityService.deleteEntity(
-                    organisation.getId(), repository2.getId(), fork1.get().getId(), null))
+    assertThatCode(() ->
+            entityService.deleteEntity(
+                organisation.getId(), repository2.getId(), fork1.get().getId(), null))
         .doesNotThrowAnyException();
 
     assertThat(
@@ -277,10 +265,9 @@ class EntityServiceTest extends AbstractJpaTest {
         .isNotNull()
         .satisfies(s -> assertThat(s.getForks()).size().isEqualTo(1));
 
-    assertThatCode(
-            () ->
-                entityService.deleteEntity(
-                    organisation.getId(), repository1.getId(), origin.getId(), null))
+    assertThatCode(() ->
+            entityService.deleteEntity(
+                organisation.getId(), repository1.getId(), origin.getId(), null))
         .doesNotThrowAnyException();
     assertThat(entityRepository.existsById(origin.getId())).isEqualTo(false);
     assertThat(entityRepository.findAll())
@@ -323,28 +310,25 @@ class EntityServiceTest extends AbstractJpaTest {
     assertThat(entityService.createEntity(organisation.getId(), repository.getId(), category))
         .isNotNull()
         .isInstanceOf(Category.class)
-        .satisfies(
-            c -> {
-              assertThat(c.getId()).isEqualTo(category.getId());
-              assertThat(c.getEntityType()).isEqualTo(category.getEntityType());
-              assertThat(c.getDescriptions()).size().isEqualTo(1);
-              assertThat(c.getEquivalentEntities()).isNullOrEmpty();
-              assertThat(c.getCodes()).size().isEqualTo(1);
-              assertThat(c.getCodes().get(0).getCode())
-                  .isEqualTo(category.getCodes().get(0).getCode());
-              assertThat(c.getCodes().get(0).getUri())
-                  .isEqualTo(category.getCodes().get(0).getUri());
-              assertThat(c.getCreatedAt()).isNotNull();
-              assertThat(c.getSynonyms()).size().isEqualTo(1);
-              assertThat(c.getSynonyms().get(0)).isEqualTo(category.getSynonyms().get(0));
-              assertThat(c.getVersion()).isEqualTo(1);
-              assertThat(c.getRepository())
-                  .isNotNull()
-                  .hasFieldOrPropertyWithValue("id", repository.getId());
-              assertThat(((Category) c).getSuperCategories()).isNullOrEmpty();
-              assertThat(((Category) c).getSubCategories()).isNotNull().isEmpty();
-              assertThat(((Category) c).getPhenotypes()).isNotNull().isEmpty();
-            });
+        .satisfies(c -> {
+          assertThat(c.getId()).isEqualTo(category.getId());
+          assertThat(c.getEntityType()).isEqualTo(category.getEntityType());
+          assertThat(c.getDescriptions()).size().isEqualTo(1);
+          assertThat(c.getEquivalentEntities()).isNullOrEmpty();
+          assertThat(c.getCodes()).size().isEqualTo(1);
+          assertThat(c.getCodes().get(0).getCode()).isEqualTo(category.getCodes().get(0).getCode());
+          assertThat(c.getCodes().get(0).getUri()).isEqualTo(category.getCodes().get(0).getUri());
+          assertThat(c.getCreatedAt()).isNotNull();
+          assertThat(c.getSynonyms()).size().isEqualTo(1);
+          assertThat(c.getSynonyms().get(0)).isEqualTo(category.getSynonyms().get(0));
+          assertThat(c.getVersion()).isEqualTo(1);
+          assertThat(c.getRepository())
+              .isNotNull()
+              .hasFieldOrPropertyWithValue("id", repository.getId());
+          assertThat(((Category) c).getSuperCategories()).isNullOrEmpty();
+          assertThat(((Category) c).getSubCategories()).isNotNull().isEmpty();
+          assertThat(((Category) c).getPhenotypes()).isNotNull().isEmpty();
+        });
 
     assertThatThrownBy(
             () -> entityService.createEntity(organisation.getId(), repository.getId(), category))
@@ -366,25 +350,23 @@ class EntityServiceTest extends AbstractJpaTest {
             entityService.createEntity(organisation.getId(), repository.getId(), abstractPhenotype))
         .isNotNull()
         .isInstanceOf(Phenotype.class)
-        .satisfies(
-            p -> {
-              assertThat(p.getId()).isEqualTo(abstractPhenotype.getId());
-              assertThat(p.getVersion()).isEqualTo(1);
-              assertThat(p.getEntityType()).isEqualTo(abstractPhenotype.getEntityType());
-              assertThat(((Phenotype) p).getSuperPhenotype()).isNull();
-              assertThat(((Phenotype) p).getSuperCategories())
-                  .allMatch(c -> c.getId().equals(category.getId()));
-              assertThat(((Phenotype) p).getUnit()).isEqualTo("cm");
-              assertThat(((Phenotype) p).getExpression())
-                  .isNotNull()
-                  .satisfies(
-                      e -> {
-                        assertThat(e.getFunctionId())
-                            .isEqualTo(abstractPhenotype.getExpression().getFunctionId());
-                        assertThat(e.getArguments()).size().isEqualTo(1);
-                      });
-              assertThat(((Phenotype) p).getPhenotypes()).isNotNull().isEmpty();
-            });
+        .satisfies(p -> {
+          assertThat(p.getId()).isEqualTo(abstractPhenotype.getId());
+          assertThat(p.getVersion()).isEqualTo(1);
+          assertThat(p.getEntityType()).isEqualTo(abstractPhenotype.getEntityType());
+          assertThat(((Phenotype) p).getSuperPhenotype()).isNull();
+          assertThat(((Phenotype) p).getSuperCategories())
+              .allMatch(c -> c.getId().equals(category.getId()));
+          assertThat(((Phenotype) p).getUnit()).isEqualTo("cm");
+          assertThat(((Phenotype) p).getExpression())
+              .isNotNull()
+              .satisfies(e -> {
+                assertThat(e.getFunctionId())
+                    .isEqualTo(abstractPhenotype.getExpression().getFunctionId());
+                assertThat(e.getArguments()).size().isEqualTo(1);
+              });
+          assertThat(((Phenotype) p).getPhenotypes()).isNotNull().isEmpty();
+        });
 
     /* Create restricted phenotype */
     Phenotype restrictedPhenotype1 =
@@ -405,37 +387,35 @@ class EntityServiceTest extends AbstractJpaTest {
                 organisation.getId(), repository.getId(), restrictedPhenotype1))
         .isNotNull()
         .isInstanceOf(Phenotype.class)
-        .satisfies(
-            rp -> {
-              assertThat(rp.getId()).isEqualTo(restrictedPhenotype1.getId());
-              assertThat(rp.getVersion()).isEqualTo(1);
-              assertThat(rp.getEntityType()).isEqualTo(EntityType.SINGLE_RESTRICTION);
-              assertThat(((Phenotype) rp).getSuperPhenotype())
-                  .hasFieldOrPropertyWithValue("id", abstractPhenotype.getId());
-              assertThat(((Phenotype) rp).getDataType()).isEqualTo(DataType.BOOLEAN);
-              assertThat(rp.getTitles())
-                  .allMatch(t -> t.getText().equals("> 50cm") && t.getLang().equals("en"))
-                  .size()
-                  .isEqualTo(1);
-              assertThat(rp.getRepository()).hasFieldOrPropertyWithValue("id", repository.getId());
-              assertThat(((Phenotype) rp).getSuperCategories()).isNullOrEmpty();
-              assertThat(((Phenotype) rp).getRestriction())
-                  .isNotNull()
-                  .isInstanceOf(NumberRestriction.class)
-                  .satisfies(
-                      r -> {
-                        assertThat(r.getQuantifier()).isEqualTo(Quantifier.MIN);
-                        assertThat(r.getCardinality()).isEqualTo(1);
-                        assertThat(((NumberRestriction) r).getMaxOperator()).isNull();
-                        assertThat(((NumberRestriction) r).getMinOperator())
-                            .isNotNull()
-                            .isEqualTo(RestrictionOperator.GREATER_THAN);
-                        assertThat(((NumberRestriction) r).getValues()).size().isEqualTo(2);
-                        assertThat(((NumberRestriction) r).getValues().get(0))
-                            .isEqualByComparingTo(BigDecimal.valueOf(50.025));
-                        assertThat(((NumberRestriction) r).getValues().get(1)).isNull();
-                      });
-            });
+        .satisfies(rp -> {
+          assertThat(rp.getId()).isEqualTo(restrictedPhenotype1.getId());
+          assertThat(rp.getVersion()).isEqualTo(1);
+          assertThat(rp.getEntityType()).isEqualTo(EntityType.SINGLE_RESTRICTION);
+          assertThat(((Phenotype) rp).getSuperPhenotype())
+              .hasFieldOrPropertyWithValue("id", abstractPhenotype.getId());
+          assertThat(((Phenotype) rp).getDataType()).isEqualTo(DataType.BOOLEAN);
+          assertThat(rp.getTitles())
+              .allMatch(t -> t.getText().equals("> 50cm") && t.getLang().equals("en"))
+              .size()
+              .isEqualTo(1);
+          assertThat(rp.getRepository()).hasFieldOrPropertyWithValue("id", repository.getId());
+          assertThat(((Phenotype) rp).getSuperCategories()).isNullOrEmpty();
+          assertThat(((Phenotype) rp).getRestriction())
+              .isNotNull()
+              .isInstanceOf(NumberRestriction.class)
+              .satisfies(r -> {
+                assertThat(r.getQuantifier()).isEqualTo(Quantifier.MIN);
+                assertThat(r.getCardinality()).isEqualTo(1);
+                assertThat(((NumberRestriction) r).getMaxOperator()).isNull();
+                assertThat(((NumberRestriction) r).getMinOperator())
+                    .isNotNull()
+                    .isEqualTo(RestrictionOperator.GREATER_THAN);
+                assertThat(((NumberRestriction) r).getValues()).size().isEqualTo(2);
+                assertThat(((NumberRestriction) r).getValues().get(0))
+                    .isEqualByComparingTo(BigDecimal.valueOf(50.025));
+                assertThat(((NumberRestriction) r).getValues().get(1)).isNull();
+              });
+        });
 
     Phenotype restrictedPhenotype2 =
         new Phenotype(EntityType.SINGLE_RESTRICTION)
@@ -455,31 +435,29 @@ class EntityServiceTest extends AbstractJpaTest {
                 organisation.getId(), repository.getId(), restrictedPhenotype2))
         .isNotNull()
         .isInstanceOf(Phenotype.class)
-        .satisfies(
-            rp -> {
-              assertThat(((Phenotype) rp).getSuperPhenotype())
-                  .hasFieldOrPropertyWithValue("id", abstractPhenotype.getId());
-              assertThat(rp.getTitles())
-                  .allMatch(t -> t.getText().equals("<= 50cm") && t.getLang().equals("en"))
-                  .size()
-                  .isEqualTo(1);
-              assertThat(((Phenotype) rp).getDataType()).isEqualTo(DataType.BOOLEAN);
-              assertThat(((Phenotype) rp).getRestriction())
-                  .isNotNull()
-                  .isInstanceOf(NumberRestriction.class)
-                  .satisfies(
-                      r -> {
-                        assertThat(r.getQuantifier()).isEqualTo(Quantifier.ALL);
-                        assertThat(((NumberRestriction) r).getMinOperator()).isNull();
-                        assertThat(((NumberRestriction) r).getMaxOperator())
-                            .isNotNull()
-                            .isEqualTo(RestrictionOperator.LESS_THAN_OR_EQUAL_TO);
-                        assertThat(((NumberRestriction) r).getValues()).size().isEqualTo(2);
-                        assertThat(((NumberRestriction) r).getValues().get(0)).isNull();
-                        assertThat(((NumberRestriction) r).getValues().get(1))
-                            .isEqualByComparingTo(BigDecimal.valueOf(50));
-                      });
-            });
+        .satisfies(rp -> {
+          assertThat(((Phenotype) rp).getSuperPhenotype())
+              .hasFieldOrPropertyWithValue("id", abstractPhenotype.getId());
+          assertThat(rp.getTitles())
+              .allMatch(t -> t.getText().equals("<= 50cm") && t.getLang().equals("en"))
+              .size()
+              .isEqualTo(1);
+          assertThat(((Phenotype) rp).getDataType()).isEqualTo(DataType.BOOLEAN);
+          assertThat(((Phenotype) rp).getRestriction())
+              .isNotNull()
+              .isInstanceOf(NumberRestriction.class)
+              .satisfies(r -> {
+                assertThat(r.getQuantifier()).isEqualTo(Quantifier.ALL);
+                assertThat(((NumberRestriction) r).getMinOperator()).isNull();
+                assertThat(((NumberRestriction) r).getMaxOperator())
+                    .isNotNull()
+                    .isEqualTo(RestrictionOperator.LESS_THAN_OR_EQUAL_TO);
+                assertThat(((NumberRestriction) r).getValues()).size().isEqualTo(2);
+                assertThat(((NumberRestriction) r).getValues().get(0)).isNull();
+                assertThat(((NumberRestriction) r).getValues().get(1))
+                    .isEqualByComparingTo(BigDecimal.valueOf(50));
+              });
+        });
 
     assertThat(phenotypeRepository.findById(abstractPhenotype.getId()))
         .isPresent()
@@ -500,13 +478,12 @@ class EntityServiceTest extends AbstractJpaTest {
     assertThat(entityService.createEntity(organisation.getId(), repository.getId(), singleConcept))
         .isNotNull()
         .isInstanceOf(Concept.class)
-        .satisfies(
-            sc -> {
-              assertThat(sc.getId()).isEqualTo(singleConcept.getId());
-              assertThat(sc.getVersion()).isEqualTo(1);
-              assertThat(sc.getEntityType()).isEqualTo(singleConcept.getEntityType());
-              assertThat(((Concept) sc).getSuperConcepts()).isNull();
-            });
+        .satisfies(sc -> {
+          assertThat(sc.getId()).isEqualTo(singleConcept.getId());
+          assertThat(sc.getVersion()).isEqualTo(1);
+          assertThat(sc.getEntityType()).isEqualTo(singleConcept.getEntityType());
+          assertThat(((Concept) sc).getSuperConcepts()).isNull();
+        });
     /* Create single concept */
     Concept compositeConcept =
         new CompositeConcept(
@@ -519,14 +496,13 @@ class EntityServiceTest extends AbstractJpaTest {
             entityService.createEntity(organisation.getId(), repository.getId(), compositeConcept))
         .isNotNull()
         .isInstanceOf(Concept.class)
-        .satisfies(
-            sc -> {
-              assertThat(sc.getId()).isEqualTo(compositeConcept.getId());
-              assertThat(sc.getVersion()).isEqualTo(1);
-              assertThat(sc.getEntityType()).isEqualTo(compositeConcept.getEntityType());
-              assertThat(((Concept) sc).getSuperConcepts()).isNotNull();
-              assertThat(((CompositeConcept) sc).getExpression()).isNotNull();
-            });
+        .satisfies(sc -> {
+          assertThat(sc.getId()).isEqualTo(compositeConcept.getId());
+          assertThat(sc.getVersion()).isEqualTo(1);
+          assertThat(sc.getEntityType()).isEqualTo(compositeConcept.getEntityType());
+          assertThat(((Concept) sc).getSuperConcepts()).isNotNull();
+          assertThat(((CompositeConcept) sc).getExpression()).isNotNull();
+        });
 
     assertThat(categoryRepository.count()).isEqualTo(1);
     assertThat(entityRepository.count()).isEqualTo(6);
@@ -563,10 +539,9 @@ class EntityServiceTest extends AbstractJpaTest {
         .isInstanceOf(Phenotype.class)
         .satisfies(p -> assertThat(p.getVersion()).isEqualTo(3));
 
-    assertThatThrownBy(
-            () ->
-                entityService.deleteVersion(
-                    organisation.getId(), repository.getId(), phenotype.getId(), 4))
+    assertThatThrownBy(() ->
+            entityService.deleteVersion(
+                organisation.getId(), repository.getId(), phenotype.getId(), 4))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
 
@@ -575,19 +550,17 @@ class EntityServiceTest extends AbstractJpaTest {
         .hasValueSatisfying(e -> assertThat(e.getCurrentVersion().getVersion()).isEqualTo(3));
 
     // Delete
-    assertThatCode(
-            () ->
-                entityService.deleteVersion(
-                    organisation.getId(), repository.getId(), phenotype.getId(), 2))
+    assertThatCode(() ->
+            entityService.deleteVersion(
+                organisation.getId(), repository.getId(), phenotype.getId(), 2))
         .doesNotThrowAnyException();
 
     assertThat(entityRepository.findById(phenotype.getId()))
         .isPresent()
-        .hasValueSatisfying(
-            e -> {
-              assertThat(e.getCurrentVersion().getVersion()).isEqualTo(3);
-              assertThat(e.getCurrentVersion().getPreviousVersion()).isNotNull();
-            });
+        .hasValueSatisfying(e -> {
+          assertThat(e.getCurrentVersion().getVersion()).isEqualTo(3);
+          assertThat(e.getCurrentVersion().getPreviousVersion()).isNotNull();
+        });
 
     assertThat(
             entityService.loadEntity(
@@ -601,10 +574,9 @@ class EntityServiceTest extends AbstractJpaTest {
         .isNotNull()
         .satisfies(p -> assertThat(p.getVersion()).isEqualTo(1));
 
-    assertThatThrownBy(
-            () ->
-                entityService.loadEntity(
-                    organisation.getId(), repository.getId(), phenotype.getId(), 2))
+    assertThatThrownBy(() ->
+            entityService.loadEntity(
+                organisation.getId(), repository.getId(), phenotype.getId(), 2))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
   }
@@ -632,23 +604,20 @@ class EntityServiceTest extends AbstractJpaTest {
         .isInstanceOf(Phenotype.class)
         .satisfies(p -> assertThat(p.getVersion()).isEqualTo(2));
 
-    assertThatThrownBy(
-            () ->
-                entityService.deleteEntity(
-                    organisation.getId(), repository.getId(), "invalid id", null))
+    assertThatThrownBy(() ->
+            entityService.deleteEntity(
+                organisation.getId(), repository.getId(), "invalid id", null))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
 
-    assertThatCode(
-            () ->
-                entityService.deleteEntity(
-                    organisation.getId(), repository.getId(), phenotype.getId(), null))
+    assertThatCode(() ->
+            entityService.deleteEntity(
+                organisation.getId(), repository.getId(), phenotype.getId(), null))
         .doesNotThrowAnyException();
 
-    assertThatThrownBy(
-            () ->
-                entityService.loadEntity(
-                    organisation.getId(), repository.getId(), phenotype.getId(), null))
+    assertThatThrownBy(() ->
+            entityService.loadEntity(
+                organisation.getId(), repository.getId(), phenotype.getId(), null))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
   }
@@ -823,8 +792,8 @@ class EntityServiceTest extends AbstractJpaTest {
             entityService.getSubclasses(
                 organisation.getId(), repository.getId(), superCat.getId(), null))
         .isNotEmpty()
-        .anySatisfy((sub) -> assertThat(sub.getId()).isEqualTo(subCat1.getId()))
-        .anySatisfy((sub) -> assertThat(sub.getId()).isEqualTo(subCat2.getId()))
+        .anySatisfy(sub -> assertThat(sub.getId()).isEqualTo(subCat1.getId()))
+        .anySatisfy(sub -> assertThat(sub.getId()).isEqualTo(subCat2.getId()))
         .size()
         .isEqualTo(2);
 
@@ -832,7 +801,7 @@ class EntityServiceTest extends AbstractJpaTest {
             entityService.getSubclasses(
                 organisation.getId(), repository.getId(), subCat1.getId(), null))
         .isNotEmpty()
-        .allSatisfy((sub) -> assertThat(sub.getId()).isEqualTo(subCat3.getId()))
+        .allSatisfy(sub -> assertThat(sub.getId()).isEqualTo(subCat3.getId()))
         .size()
         .isEqualTo(1);
 
@@ -862,17 +831,14 @@ class EntityServiceTest extends AbstractJpaTest {
             entityService.loadEntity(organisation.getId(), repository.getId(), category.getId(), 1))
         .isNotNull()
         .isInstanceOf(Category.class)
-        .satisfies(
-            c -> {
-              assertThat(c.getId()).isEqualTo(category.getId());
-              assertThat(c.getEntityType()).isEqualTo(category.getEntityType());
-              assertThat(c.getTitles()).isNotEmpty().size().isEqualTo(1);
-            });
+        .satisfies(c -> {
+          assertThat(c.getId()).isEqualTo(category.getId());
+          assertThat(c.getEntityType()).isEqualTo(category.getEntityType());
+          assertThat(c.getTitles()).isNotEmpty().size().isEqualTo(1);
+        });
 
-    assertThatThrownBy(
-            () ->
-                entityService.loadEntity(
-                    organisation.getId(), repository.getId(), category.getId(), 2))
+    assertThatThrownBy(() ->
+            entityService.loadEntity(organisation.getId(), repository.getId(), category.getId(), 2))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
   }
@@ -901,11 +867,10 @@ class EntityServiceTest extends AbstractJpaTest {
     assertThat(entityService.createEntity(organisation.getId(), repository.getId(), phenotype))
         .isNotNull()
         .isInstanceOf(Phenotype.class)
-        .satisfies(
-            p -> {
-              assertThat(p.getVersion()).isEqualTo(1);
-              assertThat(p.getTitles()).size().isEqualTo(1);
-            });
+        .satisfies(p -> {
+          assertThat(p.getVersion()).isEqualTo(1);
+          assertThat(p.getTitles()).size().isEqualTo(1);
+        });
 
     phenotype.addTitlesItem(new LocalisableText("de", "Größe"));
 
@@ -914,12 +879,11 @@ class EntityServiceTest extends AbstractJpaTest {
                 organisation.getId(), repository.getId(), phenotype.getId(), phenotype, null))
         .isNotNull()
         .isInstanceOf(Phenotype.class)
-        .satisfies(
-            p -> {
-              assertThat(p.getVersion()).isEqualTo(2);
-              assertThat(p.getTitles()).size().isEqualTo(2);
-              assertThat(((Phenotype) p).getSuperCategories()).size().isEqualTo(1);
-            });
+        .satisfies(p -> {
+          assertThat(p.getVersion()).isEqualTo(2);
+          assertThat(p.getTitles()).size().isEqualTo(2);
+          assertThat(((Phenotype) p).getSuperCategories()).size().isEqualTo(1);
+        });
 
     phenotype.setTitles(List.of(new LocalisableText("jp", "大きさ")));
 
@@ -928,12 +892,11 @@ class EntityServiceTest extends AbstractJpaTest {
                 organisation.getId(), repository.getId(), phenotype.getId(), phenotype, null))
         .isNotNull()
         .isInstanceOf(Phenotype.class)
-        .satisfies(
-            p -> {
-              assertThat(p.getVersion()).isEqualTo(3);
-              assertThat(p.getTitles()).size().isEqualTo(1);
-              assertThat(((Phenotype) p).getSuperCategories()).size().isEqualTo(1);
-            });
+        .satisfies(p -> {
+          assertThat(p.getVersion()).isEqualTo(3);
+          assertThat(p.getTitles()).size().isEqualTo(1);
+          assertThat(((Phenotype) p).getSuperCategories()).size().isEqualTo(1);
+        });
 
     phenotype.setEntityType(EntityType.COMPOSITE_PHENOTYPE);
     assertThat(
@@ -946,14 +909,13 @@ class EntityServiceTest extends AbstractJpaTest {
         .isPresent()
         .hasValueSatisfying(e -> assertThat(e.getCurrentVersion().getVersion()).isEqualTo(4));
 
-    assertThatThrownBy(
-            () ->
-                entityService.updateEntityById(
-                    organisation.getId(),
-                    repository.getId(),
-                    phenotype.getId(),
-                    phenotype.dataType(DataType.STRING),
-                    null))
+    assertThatThrownBy(() ->
+            entityService.updateEntityById(
+                organisation.getId(),
+                repository.getId(),
+                phenotype.getId(),
+                phenotype.dataType(DataType.STRING),
+                null))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_ACCEPTABLE);
   }

@@ -93,9 +93,8 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
     try {
       pipeline =
           conceptGraphsService.getAllStoredProcesses().stream()
-              .filter(
-                  conceptGraphPipeline ->
-                      conceptGraphPipeline.getPipelineId().equalsIgnoreCase(finalPipelineId))
+              .filter(conceptGraphPipeline ->
+                  conceptGraphPipeline.getPipelineId().equalsIgnoreCase(finalPipelineId))
               .findFirst()
               .orElseThrow();
     } catch (NoSuchElementException e) {
@@ -154,14 +153,13 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
                     ? requestParams.get("name")
                     : null,
                 defaultDataSourceId))
-        .ifPresent(
-            textAdapterConfig -> {
-              documentServerConfig.set(
-                  new JSONObject(createDocumentServerConfigMap(textAdapterConfig)));
-              vectorStoreServerConfig.set(
-                  new JSONObject(createVectorStoreServerMap(textAdapterConfig)));
-              cgApiConfig.set(new JSONObject(createCgServerMap(textAdapterConfig)));
-            });
+        .ifPresent(textAdapterConfig -> {
+          documentServerConfig.set(
+              new JSONObject(createDocumentServerConfigMap(textAdapterConfig)));
+          vectorStoreServerConfig.set(
+              new JSONObject(createVectorStoreServerMap(textAdapterConfig)));
+          cgApiConfig.set(new JSONObject(createCgServerMap(textAdapterConfig)));
+        });
     request.put("document_server", documentServerConfig.get());
     request.put("vectorstore_server", vectorStoreServerConfig.get());
 
@@ -229,39 +227,37 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
 
     documentQueryService
         .getTextAdapterConfig(Objects.toString(dataSourceId, defaultDataSourceId))
-        .ifPresent(
-            textAdapterConfig -> {
-              List<String> lines =
-                  createServerConfigLines(textAdapterConfig, this::createDocumentServerConfigMap);
-              File tempFile = null;
-              // If data is not provided via text files a document server will be used
-              if (data == null) {
-                try {
-                  tempFile = File.createTempFile("tmp-", "-document_server_config");
-                  Files.write(tempFile.toPath(), lines);
-                  tempFile.deleteOnExit();
-                } catch (IOException e) {
-                  LOGGER.severe(
-                      "Couldn't create temporary file to send to the concept graphs api as a"
-                          + " document_server_config.");
-                }
-                configMap.put("document_server", tempFile);
-              }
-              // read and store infos for the vector store server
-              try {
-                File tempFileVectorStore =
-                    File.createTempFile("tmp-", "-vector_store_server_config");
-                Files.write(
-                    tempFileVectorStore.toPath(),
-                    createServerConfigLines(textAdapterConfig, this::createVectorStoreServerMap));
-                tempFileVectorStore.deleteOnExit();
-                configMap.put("vectorstore_server", tempFileVectorStore);
-              } catch (IOException e) {
-                LOGGER.severe(
-                    "Couldn't create temporary file to send to the concept graphs api as a"
-                        + " vector_store_server_config.");
-              }
-            });
+        .ifPresent(textAdapterConfig -> {
+          List<String> lines =
+              createServerConfigLines(textAdapterConfig, this::createDocumentServerConfigMap);
+          File tempFile = null;
+          // If data is not provided via text files a document server will be used
+          if (data == null) {
+            try {
+              tempFile = File.createTempFile("tmp-", "-document_server_config");
+              Files.write(tempFile.toPath(), lines);
+              tempFile.deleteOnExit();
+            } catch (IOException e) {
+              LOGGER.severe(
+                  "Couldn't create temporary file to send to the concept graphs api as a"
+                      + " document_server_config.");
+            }
+            configMap.put("document_server", tempFile);
+          }
+          // read and store infos for the vector store server
+          try {
+            File tempFileVectorStore = File.createTempFile("tmp-", "-vector_store_server_config");
+            Files.write(
+                tempFileVectorStore.toPath(),
+                createServerConfigLines(textAdapterConfig, this::createVectorStoreServerMap));
+            tempFileVectorStore.deleteOnExit();
+            configMap.put("vectorstore_server", tempFileVectorStore);
+          } catch (IOException e) {
+            LOGGER.severe(
+                "Couldn't create temporary file to send to the concept graphs api as a"
+                    + " vector_store_server_config.");
+          }
+        });
 
     try {
       PipelineResponse pipelineResponse =

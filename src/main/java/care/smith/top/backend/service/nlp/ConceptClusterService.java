@@ -147,9 +147,8 @@ public class ConceptClusterService implements ContentService {
   public Page<ConceptCluster> conceptsForPage(String corpusId, Integer page) {
     List<ConceptCluster> conceptClusterList =
         conceptNodeRepository.findAll().stream()
-            .filter(
-                conceptNodeEntity ->
-                    corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
+            .filter(conceptNodeEntity ->
+                corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
             .sorted(Comparator.comparing(ConceptNodeEntity::conceptId))
             .map(ConceptNodeEntity::toApiModel)
             .collect(Collectors.toList());
@@ -159,9 +158,8 @@ public class ConceptClusterService implements ContentService {
   public ConceptCluster conceptById(String conceptId, String corpusId) {
     return conceptNodeRepository
         .findOne(conceptWithId(conceptId))
-        .filter(
-            conceptNodeEntity ->
-                corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
+        .filter(conceptNodeEntity ->
+            corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
         .orElse(ConceptNodeEntity.nullConceptNode())
         .toApiModel();
   }
@@ -170,9 +168,8 @@ public class ConceptClusterService implements ContentService {
       String documentId, String corpusId, Integer page) {
     List<ConceptCluster> conceptClusterList =
         conceptNodeRepository.getConceptNodesByDocumentId(documentId).stream()
-            .filter(
-                conceptNodeEntity ->
-                    corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
+            .filter(conceptNodeEntity ->
+                corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
             .sorted(Comparator.comparing(ConceptNodeEntity::conceptId))
             .map(ConceptNodeEntity::toApiModel)
             .collect(Collectors.toList());
@@ -182,9 +179,8 @@ public class ConceptClusterService implements ContentService {
   public Page<ConceptCluster> conceptsByLabels(List<String> labels, String corpusId, Integer page) {
     List<ConceptCluster> conceptClusterList =
         conceptNodeRepository.getConceptNodesByLabels(labels).stream()
-            .filter(
-                conceptNodeEntity ->
-                    corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
+            .filter(conceptNodeEntity ->
+                corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
             .sorted(Comparator.comparing(ConceptNodeEntity::conceptId))
             .map(ConceptNodeEntity::toApiModel)
             .collect(Collectors.toList());
@@ -195,9 +191,8 @@ public class ConceptClusterService implements ContentService {
       List<String> phraseIds, String corpusId, Integer page) {
     List<ConceptCluster> conceptClusterList =
         conceptNodeRepository.getConceptNodesByPhrases(phraseIds).stream()
-            .filter(
-                conceptNodeEntity ->
-                    corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
+            .filter(conceptNodeEntity ->
+                corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
             .sorted(Comparator.comparing(ConceptNodeEntity::conceptId))
             .map(ConceptNodeEntity::toApiModel)
             .collect(Collectors.toList());
@@ -208,9 +203,8 @@ public class ConceptClusterService implements ContentService {
       List<String> labels, List<String> phraseIds, String corpusId, Integer page) {
     Set<String> retainIds =
         conceptNodeRepository.getConceptNodesByLabels(labels).stream()
-            .filter(
-                conceptNodeEntity ->
-                    corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
+            .filter(conceptNodeEntity ->
+                corpusId == null || Objects.equals(conceptNodeEntity.corpusId(), corpusId))
             .map(ConceptNodeEntity::conceptId)
             .collect(Collectors.toSet());
     List<ConceptCluster> conceptClusterPhraseList =
@@ -232,12 +226,10 @@ public class ConceptClusterService implements ContentService {
     Map<String, ConceptGraphEntity> graphs =
         pipelineManager.getConceptGraphs(processName, creationDef.getGraphIds());
     Thread t =
-        new Thread(
-            () ->
-                graphs.forEach(
-                    (gId, graph) ->
-                        createGraphInNeo4j(
-                            gId, processName, graph, adapter, creationDef.getPhraseExclusions())));
+        new Thread(() ->
+            graphs.forEach((gId, graph) ->
+                createGraphInNeo4j(
+                    gId, processName, graph, adapter, creationDef.getPhraseExclusions())));
     t.start();
     return new ImmutablePair<>(processName, t);
   }
@@ -285,27 +277,22 @@ public class ConceptClusterService implements ContentService {
 
     Arrays.stream(conceptGraph.getNodes())
         .filter(node -> !exclude.contains(node.getId()))
-        .forEach(
-            phraseNodeObject -> {
-              Arrays.stream(phraseNodeObject.getDocuments())
-                  .forEach(
-                      documentObject -> {
-                        if (!documentId2PhraseIdMap.containsKey(documentObject.getId())) {
-                          documentId2PhraseIdMap.put(
-                              documentObject.getId(), Lists.newArrayList(phraseNodeObject.getId()));
-                        } else {
-                          documentId2PhraseIdMap
-                              .get(documentObject.getId())
-                              .add(phraseNodeObject.getId());
-                        }
-                      });
-              phraseNodeEntityMap.put(
-                  phraseNodeObject.getId(),
-                  new PhraseNodeEntity(
-                      null, false, phraseNodeObject.getLabel(), phraseNodeObject.getId()));
-              phraseDocumentObjectsMap.put(
-                  phraseNodeObject.getId(), phraseNodeObject.getDocuments());
-            });
+        .forEach(phraseNodeObject -> {
+          Arrays.stream(phraseNodeObject.getDocuments())
+              .forEach(documentObject -> {
+                if (!documentId2PhraseIdMap.containsKey(documentObject.getId())) {
+                  documentId2PhraseIdMap.put(
+                      documentObject.getId(), Lists.newArrayList(phraseNodeObject.getId()));
+                } else {
+                  documentId2PhraseIdMap.get(documentObject.getId()).add(phraseNodeObject.getId());
+                }
+              });
+          phraseNodeEntityMap.put(
+              phraseNodeObject.getId(),
+              new PhraseNodeEntity(
+                  null, false, phraseNodeObject.getLabel(), phraseNodeObject.getId()));
+          phraseDocumentObjectsMap.put(phraseNodeObject.getId(), phraseNodeObject.getDocuments());
+        });
 
     // Save Concept Nodes (and by extension, create relationships 'PHRASE--IN_CONCEPT->CONCEPT' as
     // well as Phrase nodes)
@@ -327,48 +314,41 @@ public class ConceptClusterService implements ContentService {
     // Create Relations between Phrases 'PHRASE<-HAS_NEIGHBOR->PHRASE'
     Arrays.stream(conceptGraph.getAdjacency())
         .filter(adjacencyObject -> !exclude.contains(adjacencyObject.getId()))
-        .forEach(
-            adjacencyObject -> {
-              phraseNodeEntityMap
-                  .get(adjacencyObject.getId())
-                  .addNeighbors(
-                      Arrays.stream(adjacencyObject.getNeighbors())
-                          .filter(
-                              phraseNodeNeighbors -> !exclude.contains(phraseNodeNeighbors.getId()))
-                          .map(neighbor -> phraseNodeEntityMap.get(neighbor.getId()))
-                          .collect(Collectors.toSet()));
-              phraseNodeRepository.save(phraseNodeEntityMap.get(adjacencyObject.getId()));
-            });
+        .forEach(adjacencyObject -> {
+          phraseNodeEntityMap
+              .get(adjacencyObject.getId())
+              .addNeighbors(
+                  Arrays.stream(adjacencyObject.getNeighbors())
+                      .filter(phraseNodeNeighbors -> !exclude.contains(phraseNodeNeighbors.getId()))
+                      .map(neighbor -> phraseNodeEntityMap.get(neighbor.getId()))
+                      .collect(Collectors.toSet()));
+          phraseNodeRepository.save(phraseNodeEntityMap.get(adjacencyObject.getId()));
+        });
 
     // Save Document Nodes and by extension relationships 'DOCUMENT--HAS_PHRASE->PHRASE'
     try {
       adapter
           .getDocumentsByIdsBatched(documentId2PhraseIdMap.keySet(), null, true)
-          .forEach(
-              documentEntityList ->
-                  documentEntityList.forEach(
-                      documentEntity -> {
-                        String docId = documentEntity.getId();
-                        DocumentNodeEntity dne =
-                            new DocumentNodeEntity(docId, documentEntity.getName());
-                        documentId2PhraseIdMap
-                            .get(docId)
-                            .forEach(
-                                s -> {
-                                  PhraseNodeEntity pne = phraseNodeEntityMap.get(s);
-                                  dne.addPhrases(
-                                      pne,
-                                      Arrays.stream(phraseDocumentObjectsMap.get(s))
-                                          .flatMap(
-                                              pdo -> {
-                                                if (Objects.equals(pdo.getId(), docId))
-                                                  return pdo.getOffsets().stream();
-                                                return Stream.empty();
-                                              })
-                                          .collect(Collectors.toList()));
-                                });
-                        documentNodeRepository.save(dne);
-                      }));
+          .forEach(documentEntityList ->
+              documentEntityList.forEach(documentEntity -> {
+                String docId = documentEntity.getId();
+                DocumentNodeEntity dne = new DocumentNodeEntity(docId, documentEntity.getName());
+                documentId2PhraseIdMap
+                    .get(docId)
+                    .forEach(s -> {
+                      PhraseNodeEntity pne = phraseNodeEntityMap.get(s);
+                      dne.addPhrases(
+                          pne,
+                          Arrays.stream(phraseDocumentObjectsMap.get(s))
+                              .flatMap(pdo -> {
+                                if (Objects.equals(pdo.getId(), docId))
+                                  return pdo.getOffsets().stream();
+                                return Stream.empty();
+                              })
+                              .collect(Collectors.toList()));
+                    });
+                documentNodeRepository.save(dne);
+              }));
     } catch (IOException e) {
       throw new RuntimeException(e);
     }

@@ -55,10 +55,9 @@ public class DocumentQueryService extends QueryService {
     QueryDao queryDao =
         queryRepository
             .findById(queryId.toString())
-            .orElseThrow(
-                () ->
-                    new NullPointerException(
-                        String.format("Query with ID %s does not exist.", queryId)));
+            .orElseThrow(() ->
+                new NullPointerException(
+                    String.format("Query with ID %s does not exist.", queryId)));
 
     LOGGER.info(
         String.format(
@@ -310,11 +309,10 @@ public class DocumentQueryService extends QueryService {
       termCount +=
           ((int)
                   concept.getSynonyms().stream()
-                      .filter(
-                          l -> {
-                            if (language == null) return true;
-                            return language.equals(l.getLang());
-                          })
+                      .filter(l -> {
+                        if (language == null) return true;
+                        return language.equals(l.getLang());
+                      })
                       .count()
               + 1);
     }

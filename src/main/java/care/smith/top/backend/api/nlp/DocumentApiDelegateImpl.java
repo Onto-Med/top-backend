@@ -163,18 +163,17 @@ public class DocumentApiDelegateImpl implements DocumentApiDelegate {
 
       DocumentRepresentation documentRepresentation =
           DocumentRepresentation.of(document).addHighlightForOffsetsFromString(offsets, 1);
-      highlightConcepts.forEach(
-          highlightString -> {
-            String[] parsedString = parseHighlightString(highlightString);
-            String conceptId = parsedString[0];
-            String startTag = parsedString[1];
-            String endTag = parsedString[2];
-            documentRepresentation.addHighlightForOffsetsFromDocumentOffsets(
-                phraseService.getAllOffsetsForConceptInDocument(documentId, corpusId, conceptId),
-                startTag,
-                endTag,
-                0);
-          });
+      highlightConcepts.forEach(highlightString -> {
+        String[] parsedString = parseHighlightString(highlightString);
+        String conceptId = parsedString[0];
+        String startTag = parsedString[1];
+        String endTag = parsedString[2];
+        documentRepresentation.addHighlightForOffsetsFromDocumentOffsets(
+            phraseService.getAllOffsetsForConceptInDocument(documentId, corpusId, conceptId),
+            startTag,
+            endTag,
+            0);
+      });
 
       return ResponseEntity.ok(documentRepresentation.buildDocument());
     } catch (IOException e) {
