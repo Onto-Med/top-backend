@@ -295,7 +295,9 @@ public class ConceptPipelineApiDelegateImpl implements ConceptPipelineApiDelegat
         vectorStoreConfiguration.deleteOnExit();
         configMap.put("vectorstore_server", vectorStoreConfiguration);
       } catch (IOException e) {
-        throw new IllegalStateException("Couldn't create temporary Concept Graphs vectorstore/document server configuration.", e);
+        throw new IllegalStateException(
+            "Couldn't create temporary Concept Graphs vectorstore/document server configuration.",
+            e);
       }
     }
 
