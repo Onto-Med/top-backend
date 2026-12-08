@@ -8,7 +8,6 @@ import care.smith.top.backend.api.nlp.DocumentApiDelegateImpl;
 import care.smith.top.backend.model.neo4j.DocumentNodeEntity;
 import care.smith.top.backend.service.nlp.*;
 import care.smith.top.backend.util.AbstractNLPTest;
-import care.smith.top.backend.util.NeverPullPolicy;
 import care.smith.top.model.*;
 import care.smith.top.top_document_query.adapter.DocumentReference;
 import care.smith.top.top_document_query.adapter.config.Connection;
