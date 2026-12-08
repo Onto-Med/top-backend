@@ -54,6 +54,7 @@ public interface DocumentNodeRepository
       Set<String> phraseTexts, String corpusId, Boolean exemplarOnly);
 
   @Query(
-      "OPTIONAL MATCH (n:Document {docId: $documentId})\n" + "RETURN n IS NOT NULL AS Predicate;")
-  Boolean documentNodeExists(String documentId);
+      "OPTIONAL MATCH (n:Document {docId: $documentId, dataSourceId: $dataSourceId, index: $index})\n"
+          + "RETURN n IS NOT NULL AS Predicate;")
+  Boolean documentNodeExists(String documentId, String dataSourceId, String index);
 }

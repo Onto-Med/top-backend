@@ -1,19 +1,24 @@
+configVersion: 2
 id: Test_Data_Source_3
 adapter: care.smith.top.top_document_query.adapter.elasticsearch.ElasticsearchAdapter
 connection:
-  url: http://localhost
-  port: 9008
-  alternateUrl: http://127.0.0.1
-index:
-  - test_documents
-field:
-  - text
-batchSize: 30
-replaceFields: {'text': 'content'}
-labelKey: label
-conceptGraph:
-  connection:
-    url: http://localhost
-    port: 9007
+  endpoints:
+    - http://localhost:9008
+    - http://127.0.0.1:9008
+source:
+  indices:
+    - test_documents
+  batchSize: 30
+search:
+  fields:
+    - text
+pipeline:
+  documentMapping:
+    renameFields: {'text': 'content'}
+    labelField: label
+services:
+  conceptGraph:
+    endpoints:
+      - http://localhost:9007
 queryExpansion:
   enabled: true

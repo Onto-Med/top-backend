@@ -1,5 +1,7 @@
 package care.smith.top.backend.util;
 
+import care.smith.top.backend.model.neo4j.DocumentNodeEntity;
+import care.smith.top.top_document_query.adapter.DocumentReference;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -62,11 +64,27 @@ public class Neo4jTestcontainersInitializer
         Session session = driver.session()) {
       Map<String, String> typeMap = Map.of("d", "Document", "c", "Concept", "p", "Phrase");
       Map<String, String> idMap = Map.of("d", "docId", "c", "conceptId", "p", "phraseId");
-      AbstractNLPTest.documents1_2.forEach(document ->
-          session.run(
-              String.format(
-                  "CREATE (:Document {docId: '%s', name: '%s'})",
-                  document.getId(), document.getName())));
+      AbstractNLPTest.documents1_2.forEach(document -> {
+        var reference = document.getReference();
+        session.run(
+            "CREATE (:Document {referenceId: $referenceId, dataSourceId: $source, "
+                + "index: $index, docId: $docId, name: $name})",
+            Map.of(
+                "referenceId",
+                DocumentNodeEntity.identity(
+                    new DocumentReference(
+                        reference.getDataSourceId(),
+                        reference.getIndex(),
+                        reference.getDocumentId())),
+                "source",
+                reference.getDataSourceId(),
+                "index",
+                reference.getIndex(),
+                "docId",
+                reference.getDocumentId(),
+                "name",
+                document.getName()));
+      });
       AbstractNLPTest.concepts1_2.forEach(concept -> {
         String labels =
             concept.getLabels().stream()

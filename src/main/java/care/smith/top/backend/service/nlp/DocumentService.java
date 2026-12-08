@@ -5,11 +5,16 @@ import care.smith.top.backend.repository.neo4j.DocumentNodeRepository;
 import care.smith.top.backend.service.ContentService;
 import care.smith.top.model.Document;
 import care.smith.top.model.DocumentGatheringMode;
+import care.smith.top.top_document_query.adapter.DocumentReference;
 import care.smith.top.top_document_query.adapter.TextAdapter;
+import care.smith.top.top_document_query.adapter.elasticsearch.ElasticsearchAdapter;
+import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import java.io.IOException;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -84,15 +89,15 @@ public class DocumentService implements ContentService {
     gatheringMode = (gatheringMode != null) ? gatheringMode : DocumentGatheringMode.UNION;
 
     if (Objects.equals(gatheringMode, DocumentGatheringMode.INTERSECTION)) {
-      Map<String, DocumentNodeEntity> hashMapDocuments = new HashMap<>();
-      List<Set<String>> listOfSets = new ArrayList<>();
+      Map<DocumentReference, DocumentNodeEntity> hashMapDocuments = new HashMap<>();
+      List<Set<DocumentReference>> listOfSets = new ArrayList<>();
       conceptIds.forEach(conceptId -> {
         List<DocumentNodeEntity> dneList =
             getDocumentNodeRepository()
                 .getDocumentsForConceptIds(Set.of(conceptId), corpusId, exemplarOnly);
         listOfSets.add(
-            dneList.stream().map(DocumentNodeEntity::documentId).collect(Collectors.toSet()));
-        dneList.forEach(dne -> hashMapDocuments.put(dne.documentId(), dne));
+            dneList.stream().map(DocumentNodeEntity::reference).collect(Collectors.toSet()));
+        dneList.forEach(dne -> hashMapDocuments.put(dne.reference(), dne));
       });
       return listOfSets.stream()
           .skip(1)
@@ -139,6 +144,53 @@ public class DocumentService implements ContentService {
         .stream()
         .map(DocumentNodeEntity::toApiModel)
         .collect(Collectors.toList());
+  }
+
+  /**
+   * Query exact tuples inside the caller's already-selected, configured adapter scope. Filtering in
+   * Elasticsearch (not after paging) keeps totals and page boundaries exact.
+   */
+  public Page<Document> getDocumentsForReferences(
+      TextAdapter adapter, Set<DocumentReference> references, int page) throws IOException {
+    if (references.isEmpty()) {
+      return Page.empty(PageRequest.of(page, adapter.getConfig().getBatchSize()));
+    }
+    if (!(adapter instanceof ElasticsearchAdapter es)) {
+      throw new UnsupportedOperationException("Exact-reference listing requires Elasticsearch");
+    }
+    // Group IDs only within each concrete index, never across indices. This avoids one Boolean
+    // clause per document while retaining exact tuple identity and the adapter's selected scope.
+    var idsByIndex =
+        references.stream()
+            .filter(ref -> adapter.getConfig().getId().equals(ref.dataSourceId()))
+            .collect(
+                Collectors.groupingBy(
+                    DocumentReference::index,
+                    Collectors.mapping(DocumentReference::documentId, Collectors.toList())));
+    var clauses =
+        idsByIndex.entrySet().stream()
+            .map(entry ->
+                Query.of(q ->
+                    q.bool(b ->
+                        b.filter(f -> f.term(t -> t.field("_index").value(entry.getKey())))
+                            .filter(f -> f.ids(i -> i.values(entry.getValue()))))))
+            .toList();
+    if (clauses.isEmpty()) {
+      return Page.empty(PageRequest.of(page, adapter.getConfig().getBatchSize()));
+    }
+    var query = Query.of(q -> q.bool(b -> b.should(clauses).minimumShouldMatch("1")));
+    return es.searchIndexedDocuments(query, page, true)
+        .map(hit -> attachReference(hit.document(), hit.reference()));
+  }
+
+  public static Document attachReference(Document document, DocumentReference reference) {
+    return document
+        .id(reference.documentId())
+        .reference(
+            new care.smith.top.model.DocumentReference()
+                .dataSourceId(reference.dataSourceId())
+                .index(reference.index())
+                .documentId(reference.documentId()));
   }
 
   @Cacheable("dataSourceAdapter")
