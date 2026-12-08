@@ -61,7 +61,6 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
   static void startElasticsearchAndFixtureRoutes() {
     es =
         new GenericContainer<>("docker.elastic.co/elasticsearch/elasticsearch:8.19.23")
-            .withImagePullPolicy(new NeverPullPolicy())
             .withEnv("discovery.type", "single-node")
             .withEnv("xpack.security.enabled", "false")
             .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
