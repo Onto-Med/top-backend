@@ -61,7 +61,6 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
   static void startElasticsearchAndFixtureRoutes() {
     es =
         new GenericContainer<>("docker.elastic.co/elasticsearch/elasticsearch:8.19.23")
-            .withImagePullPolicy(new NeverPullPolicy())
             .withEnv("discovery.type", "single-node")
             .withEnv("xpack.security.enabled", "false")
             .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
@@ -70,15 +69,19 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
                 cmd -> cmd.getHostConfig().withMemory(1536L * 1024 * 1024))
             .waitingFor(Wait.forHttp("/").forStatusCode(200))
             .withStartupTimeout(Duration.ofSeconds(90));
+    if (NeverPullPolicy.class.getName().equals(System.getenv("TESTCONTAINERS_PULL_POLICY"))) {
+      es.withImagePullPolicy(new NeverPullPolicy());
+    }
     es.start();
     transport =
         new RestClientTransport(
             RestClient.builder(new HttpHost(es.getHost(), es.getMappedPort(9200))).build(),
             new JacksonJsonpMapper());
     client = new ElasticsearchClient(transport);
-    // Separate routes leave the legacy fixtures unchanged.
+    // Match on a segment boundary: graph ids are suffixed "<prefix>-graph", so a
+    // "/graph/<prefix>" context would fall through to the base class catch-all.
     conceptGraphsApiService.createContext(
-        "/graph/" + prefix, CombinedGraphPathAcceptanceTest::reply);
+        "/graph/", CombinedGraphPathAcceptanceTest::reply);
     conceptGraphsApiService.createContext(
         "/pipeline/configuration", CombinedGraphPathAcceptanceTest::reply);
   }
