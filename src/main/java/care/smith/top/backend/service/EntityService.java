@@ -167,10 +167,9 @@ public class EntityService implements ContentService {
 
       if (forkingInstruction.isUpdate() && fork.isPresent()) {
         if (fork.get().getCurrentVersion().getEquivalentEntityVersions().stream()
-            .anyMatch(
-                e ->
-                    e.getEntity().getId().equals(origin.getId())
-                        && e.getVersion().equals(origin.getVersion()))) continue;
+            .anyMatch(e ->
+                e.getEntity().getId().equals(origin.getId())
+                    && e.getVersion().equals(origin.getVersion()))) continue;
         origin.setId(fork.get().getId());
         origin.setVersion(fork.get().getCurrentVersion().getVersion() + 1);
         if (origin instanceof Phenotype) {
@@ -408,18 +407,17 @@ public class EntityService implements ContentService {
                       .collect(Collectors.toList())));
     if (entity.getForks() != null)
       entity.getForks().stream()
-          .map(
-              f -> {
-                RepositoryDao repository = f.getRepository();
-                return new Entity()
-                    .id(f.getId())
-                    .author(
-                        f.getCurrentVersion().getAuthor() != null
-                            ? f.getCurrentVersion().getAuthor().getUsername()
-                            : null)
-                    .createdAt(f.getCurrentVersion().getCreatedAt())
-                    .repository(repository.toApiModel());
-              })
+          .map(f -> {
+            RepositoryDao repository = f.getRepository();
+            return new Entity()
+                .id(f.getId())
+                .author(
+                    f.getCurrentVersion().getAuthor() != null
+                        ? f.getCurrentVersion().getAuthor().getUsername()
+                        : null)
+                .createdAt(f.getCurrentVersion().getCreatedAt())
+                .repository(repository.toApiModel());
+          })
           .forEach(forkingStats::addForksItem);
     return forkingStats;
   }
@@ -715,15 +713,14 @@ public class EntityService implements ContentService {
             .setSuperCategories(
                 ((Category) data)
                     .getSuperCategories().stream()
-                        .map(
-                            e ->
-                                (Category)
-                                    createEntity(
-                                        organisationId,
-                                        repositoryId,
-                                        ApiModelMapper.getEntity(entities, e.getId()),
-                                        ids,
-                                        entities))
+                        .map(e ->
+                            (Category)
+                                createEntity(
+                                    organisationId,
+                                    repositoryId,
+                                    ApiModelMapper.getEntity(entities, e.getId()),
+                                    ids,
+                                    entities))
                         .collect(Collectors.toList()));
     } else if (ApiModelMapper.isConcept(data)) {
       if (((Concept) data).getSuperConcepts() != null)
@@ -731,26 +728,24 @@ public class EntityService implements ContentService {
             .setSuperConcepts(
                 ((Concept) data)
                     .getSuperConcepts().stream()
-                        .map(
-                            e ->
-                                (SingleConcept)
-                                    createEntity(
-                                        organisationId,
-                                        repositoryId,
-                                        ApiModelMapper.getEntity(entities, e.getId()),
-                                        ids,
-                                        entities))
+                        .map(e ->
+                            (SingleConcept)
+                                createEntity(
+                                    organisationId,
+                                    repositoryId,
+                                    ApiModelMapper.getEntity(entities, e.getId()),
+                                    ids,
+                                    entities))
                         .collect(Collectors.toList()));
     } else if (ApiModelMapper.isAbstract(data)) {
       ApiModelMapper.getEntityIdsFromExpression(((Phenotype) data).getExpression())
-          .forEach(
-              id ->
-                  createEntity(
-                      organisationId,
-                      repositoryId,
-                      ApiModelMapper.getEntity(entities, id),
-                      ids,
-                      entities));
+          .forEach(id ->
+              createEntity(
+                  organisationId,
+                  repositoryId,
+                  ApiModelMapper.getEntity(entities, id),
+                  ids,
+                  entities));
       ((Phenotype) data)
           .setExpression(ApiModelMapper.replaceEntityIds(((Phenotype) data).getExpression(), ids));
     } else if (ApiModelMapper.isRestricted(data)
@@ -766,12 +761,9 @@ public class EntityService implements ContentService {
           .superCategories(
               ((Category) data)
                   .getSuperCategories().stream()
-                      .map(
-                          c ->
-                              (Category)
-                                  new Category()
-                                      .id(ids.get(c.getId()))
-                                      .entityType(EntityType.CATEGORY))
+                      .map(c ->
+                          (Category)
+                              new Category().id(ids.get(c.getId())).entityType(EntityType.CATEGORY))
                       .collect(Collectors.toList()));
     }
 
@@ -780,12 +772,11 @@ public class EntityService implements ContentService {
           .superConcepts(
               ((Concept) data)
                   .getSuperConcepts().stream()
-                      .map(
-                          c ->
-                              (SingleConcept)
-                                  new SingleConcept()
-                                      .id(ids.get(c.getId()))
-                                      .entityType(EntityType.SINGLE_CONCEPT))
+                      .map(c ->
+                          (SingleConcept)
+                              new SingleConcept()
+                                  .id(ids.get(c.getId()))
+                                  .entityType(EntityType.SINGLE_CONCEPT))
                       .collect(Collectors.toList()));
     }
 
@@ -864,11 +855,10 @@ public class EntityService implements ContentService {
   private RepositoryDao getRepository(String organisationId, String repositoryId) {
     return repositoryRepository
         .findByIdAndOrganisationId(repositoryId, organisationId)
-        .orElseThrow(
-            () ->
-                new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    String.format("Repository '%s' does not exist!", repositoryId)));
+        .orElseThrow(() ->
+            new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                String.format("Repository '%s' does not exist!", repositoryId)));
   }
 
   /**

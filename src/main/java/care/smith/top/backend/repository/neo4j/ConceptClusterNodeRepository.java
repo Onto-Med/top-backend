@@ -12,6 +12,9 @@ public interface ConceptClusterNodeRepository
     extends Neo4jRepository<ConceptNodeEntity, Long>,
         CypherdslStatementExecutor<ConceptNodeEntity> {
 
+  java.util.Optional<ConceptNodeEntity> findByCorpusIdAndConceptId(
+      String corpusId, String conceptId);
+
   @Query(
       "OPTIONAL MATCH (n:Concept {conceptId: $conceptId, corpusId: $corpusId})\n"
           + "RETURN n IS NOT NULL AS Predicate;")
@@ -28,13 +31,9 @@ public interface ConceptClusterNodeRepository
   void removeAllNodesForCorpusId(String corpusId);
 
   @Query(
-      "MATCH (d:Document {docId: $documentId})-[:HAS_PHRASE]->(p:Phrase)-[:IN_CONCEPT]->(c:Concept) RETURN c;")
-  List<ConceptNodeEntity> getConceptNodesByDocumentId(String documentId);
-
-  @Query(
-      "MATCH (d:Document {docId: $documentId})-[:HAS_PHRASE]->(p:Phrase)-[:IN_CONCEPT]->(c:Concept {corpusId: $corpusId}) RETURN c;")
+      "MATCH (d:Document {docId: $documentId, dataSourceId: $dataSourceId, index: $index})-[:HAS_PHRASE]->(p:Phrase)-[:IN_CONCEPT]->(c:Concept {corpusId: $corpusId}) RETURN DISTINCT c;")
   List<ConceptNodeEntity> getConceptNodesByDocumentIdAndCorpusId(
-      String documentId, String corpusId);
+      String documentId, String dataSourceId, String index, String corpusId);
 
   @Query("UNWIND $labels as l MATCH (c:Concept) WHERE (l in c.labels) RETURN DISTINCT c;")
   List<ConceptNodeEntity> getConceptNodesByLabels(List<String> labels);

@@ -20,27 +20,25 @@ public class OlsCodeSystemRepository extends OlsRepository {
       OLSOntologiesResponse response =
           terminologyService
               .get()
-              .uri(
-                  uriBuilder ->
-                      uriBuilder
-                          .path("/ontologies")
-                          .queryParam("page", 0)
-                          .queryParam("size", 1000)
-                          .build())
+              .uri(uriBuilder ->
+                  uriBuilder
+                      .path("/ontologies")
+                      .queryParam("page", 0)
+                      .queryParam("size", 1000)
+                      .build())
               .retrieve()
               .bodyToMono(OLSOntologiesResponse.class)
               .block();
 
       return Arrays.stream(Objects.requireNonNull(response).get_embedded().getOntologies())
-          .map(
-              ontology ->
-                  new CodeSystem()
-                      .externalId(ontology.getOntologyId())
-                      .uri(
-                          Optional.ofNullable(ontology.getConfig().getVersionId())
-                              .orElse(ontology.getConfig().getId()))
-                      .name(ontology.getConfig().getTitle())
-                      .shortName(ontology.getConfig().getPreferredPrefix()))
+          .map(ontology ->
+              new CodeSystem()
+                  .externalId(ontology.getOntologyId())
+                  .uri(
+                      Optional.ofNullable(ontology.getConfig().getVersionId())
+                          .orElse(ontology.getConfig().getId()))
+                  .name(ontology.getConfig().getTitle())
+                  .shortName(ontology.getConfig().getPreferredPrefix()))
           .collect(
               Collectors.toMap(
                   CodeSystem::getUri, Function.identity(), (existing, replacement) -> existing));

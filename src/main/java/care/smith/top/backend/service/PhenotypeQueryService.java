@@ -91,10 +91,9 @@ public class PhenotypeQueryService extends QueryService {
     QueryDao queryDao =
         queryRepository
             .findById(queryId.toString())
-            .orElseThrow(
-                () ->
-                    new NullPointerException(
-                        String.format("Query with ID %s does not exist.", queryId)));
+            .orElseThrow(() ->
+                new NullPointerException(
+                    String.format("Query with ID %s does not exist.", queryId)));
 
     LOGGER.info(
         String.format(
@@ -197,17 +196,15 @@ public class PhenotypeQueryService extends QueryService {
                 .stream()
                 .map(QueryCriterion::getSubjectId))
         .distinct()
-        .flatMap(
-            id ->
-                phenotypeRepository
-                    .findByIdAndRepositoryId(id, repositoryId)
-                    .map(
-                        entityDao -> {
-                          Set<EntityDao> result = phenotypeRepository.getDependencies(entityDao);
-                          result.add(entityDao);
-                          return result.stream();
-                        })
-                    .orElse(null))
+        .flatMap(id ->
+            phenotypeRepository
+                .findByIdAndRepositoryId(id, repositoryId)
+                .map(entityDao -> {
+                  Set<EntityDao> result = phenotypeRepository.getDependencies(entityDao);
+                  result.add(entityDao);
+                  return result.stream();
+                })
+                .orElse(null))
         .filter(Objects::nonNull)
         .map(EntityService.prepareEntity(codeRepository))
         .toList();

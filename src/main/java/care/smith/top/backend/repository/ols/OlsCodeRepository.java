@@ -46,26 +46,24 @@ public class OlsCodeRepository extends OlsRepository {
   public Code getCode(URI uri, String codeSystemId, CodeScope scope) {
     CodeSystem codeSystem =
         getCodeSystem(codeSystemId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        String.format("Code system '%s' does not exist", codeSystemId)));
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    String.format("Code system '%s' does not exist", codeSystemId)));
 
     OLSTerm term =
         terminologyService
             .get()
-            .uri(
-                uriBuilder ->
-                    // OLS requires that uri is double URL encoded, so we encode it once and
-                    // additionally rely on uriBuilder encoding it for a second time
-                    uriBuilder
-                        .pathSegment(
-                            "ontologies",
-                            codeSystemId,
-                            "terms",
-                            URLEncoder.encode(uri.toString(), Charset.defaultCharset()))
-                        .build())
+            .uri(uriBuilder ->
+                // OLS requires that uri is double URL encoded, so we encode it once and
+                // additionally rely on uriBuilder encoding it for a second time
+                uriBuilder
+                    .pathSegment(
+                        "ontologies",
+                        codeSystemId,
+                        "terms",
+                        URLEncoder.encode(uri.toString(), Charset.defaultCharset()))
+                    .build())
             .retrieve()
             .bodyToMono(OLSTerm.class)
             .onErrorResume(
@@ -127,10 +125,9 @@ public class OlsCodeRepository extends OlsRepository {
     var children = retrieveChildren(code);
 
     code.setChildren(children);
-    children.forEach(
-        childCode -> {
-          fillInSubtree(childCode, tracker);
-        });
+    children.forEach(childCode -> {
+      fillInSubtree(childCode, tracker);
+    });
   }
 
   private List<Code> collectLeaves(Code code, Set<URI> tracker) {
@@ -171,19 +168,17 @@ public class OlsCodeRepository extends OlsRepository {
           Objects.requireNonNull(
               terminologyService
                   .get()
-                  .uri(
-                      uriBuilder ->
-                          uriBuilder
-                              .pathSegment(
-                                  "ontologies",
-                                  code.getCodeSystem().getExternalId(),
-                                  "terms",
-                                  URLEncoder.encode(
-                                      code.getUri().toString(), Charset.defaultCharset()),
-                                  "hierarchicalChildren")
-                              .queryParam("page", counter.getPage())
-                              .queryParam("size", codeChildrenPageSize)
-                              .build())
+                  .uri(uriBuilder ->
+                      uriBuilder
+                          .pathSegment(
+                              "ontologies",
+                              code.getCodeSystem().getExternalId(),
+                              "terms",
+                              URLEncoder.encode(code.getUri().toString(), Charset.defaultCharset()),
+                              "hierarchicalChildren")
+                          .queryParam("page", counter.getPage())
+                          .queryParam("size", codeChildrenPageSize)
+                          .build())
                   .retrieve()
                   .bodyToMono(OLSHierarchicalChildrenResponse.class)
                   .onErrorResume(
@@ -200,22 +195,21 @@ public class OlsCodeRepository extends OlsRepository {
       response
           .get_embedded()
           .getTerms()
-          .forEach(
-              term -> {
-                String primaryLabel =
-                    term.getSynonyms() != null && term.getSynonyms().size() != 0
-                        ? term.getSynonyms().get(0)
-                        : term.getLabel();
+          .forEach(term -> {
+            String primaryLabel =
+                term.getSynonyms() != null && term.getSynonyms().size() != 0
+                    ? term.getSynonyms().get(0)
+                    : term.getLabel();
 
-                result.add(
-                    new Code()
-                        .code(term.getLabel())
-                        .name(primaryLabel)
-                        .uri(URI.create(term.getIri()))
-                        .codeSystem(code.getCodeSystem())
-                        .synonyms(term.getSynonyms())
-                        .children(Collections.emptyList()));
-              });
+            result.add(
+                new Code()
+                    .code(term.getLabel())
+                    .name(primaryLabel)
+                    .uri(URI.create(term.getIri()))
+                    .codeSystem(code.getCodeSystem())
+                    .synonyms(term.getSynonyms())
+                    .children(Collections.emptyList()));
+          });
 
       var paginationInfo = response.getPage();
       if (paginationInfo.getNumber() + 1 == paginationInfo.getTotalPages()) {
@@ -235,19 +229,18 @@ public class OlsCodeRepository extends OlsRepository {
           Objects.requireNonNull(
                   terminologyService
                       .get()
-                      .uri(
-                          uriBuilder ->
-                              uriBuilder
-                                  .path(searchMethod.getEndpoint())
-                                  .queryParam("q", term)
-                                  .queryParam(
-                                      "fieldList", "id,iri,short_form,ontology_name,label,synonym")
-                                  .queryParam("start", toOlsPage(page, suggestionsPageSize))
-                                  .queryParam("rows", suggestionsPageSize)
-                                  .queryParam(
-                                      "ontology",
-                                      codeSystemIds == null ? "" : String.join(",", codeSystemIds))
-                                  .build())
+                      .uri(uriBuilder ->
+                          uriBuilder
+                              .path(searchMethod.getEndpoint())
+                              .queryParam("q", term)
+                              .queryParam(
+                                  "fieldList", "id,iri,short_form,ontology_name,label,synonym")
+                              .queryParam("start", toOlsPage(page, suggestionsPageSize))
+                              .queryParam("rows", suggestionsPageSize)
+                              .queryParam(
+                                  "ontology",
+                                  codeSystemIds == null ? "" : String.join(",", codeSystemIds))
+                              .build())
                       .retrieve()
                       .bodyToMono(OLSSuggestResponse.class)
                       .block())
@@ -260,41 +253,36 @@ public class OlsCodeRepository extends OlsRepository {
     int totalPages = (int) Math.ceil((double) response.getNumFound() / suggestionsPageSize);
     List<Code> content =
         Arrays.stream(response.getDocs())
-            .map(
-                responseItem -> {
-                  String primaryLabel =
-                      responseItem.getSynonym() != null && responseItem.getSynonym().size() != 0
-                          ? responseItem.getSynonym().get(0)
-                          : responseItem.getLabel();
+            .map(responseItem -> {
+              String primaryLabel =
+                  responseItem.getSynonym() != null && responseItem.getSynonym().size() != 0
+                      ? responseItem.getSynonym().get(0)
+                      : responseItem.getLabel();
 
-                  return new Code()
-                      .name(primaryLabel)
-                      .code(responseItem.getLabel())
-                      .uri(responseItem.getIri())
-                      .synonyms(
-                          responseItem.getSynonym() != null
-                              ? Set.copyOf(responseItem.getSynonym()).stream()
-                                  .distinct()
-                                  .filter(synonym -> !synonym.equals(primaryLabel))
-                                  .collect(Collectors.toList())
-                              : null)
-                      .highlightLabel(
-                          responseItem.getAutoSuggestion().getLabel_autosuggest() != null
-                                  && responseItem.getAutoSuggestion().getLabel_autosuggest().size()
-                                      != 0
-                              ? responseItem.getAutoSuggestion().getLabel_autosuggest().get(0)
-                              : null)
-                      .highlightSynonym(
-                          responseItem.getAutoSuggestion().getSynonym_autosuggest() != null
-                                  && responseItem
-                                          .getAutoSuggestion()
-                                          .getSynonym_autosuggest()
-                                          .size()
-                                      != 0
-                              ? responseItem.getAutoSuggestion().getSynonym_autosuggest().get(0)
-                              : null)
-                      .codeSystem(getCodeSystem(responseItem.getOntology_name()).orElse(null));
-                })
+              return new Code()
+                  .name(primaryLabel)
+                  .code(responseItem.getLabel())
+                  .uri(responseItem.getIri())
+                  .synonyms(
+                      responseItem.getSynonym() != null
+                          ? Set.copyOf(responseItem.getSynonym()).stream()
+                              .distinct()
+                              .filter(synonym -> !synonym.equals(primaryLabel))
+                              .collect(Collectors.toList())
+                          : null)
+                  .highlightLabel(
+                      responseItem.getAutoSuggestion().getLabel_autosuggest() != null
+                              && responseItem.getAutoSuggestion().getLabel_autosuggest().size() != 0
+                          ? responseItem.getAutoSuggestion().getLabel_autosuggest().get(0)
+                          : null)
+                  .highlightSynonym(
+                      responseItem.getAutoSuggestion().getSynonym_autosuggest() != null
+                              && responseItem.getAutoSuggestion().getSynonym_autosuggest().size()
+                                  != 0
+                          ? responseItem.getAutoSuggestion().getSynonym_autosuggest().get(0)
+                          : null)
+                  .codeSystem(getCodeSystem(responseItem.getOntology_name()).orElse(null));
+            })
             .collect(Collectors.toList());
 
     return (CodePage)

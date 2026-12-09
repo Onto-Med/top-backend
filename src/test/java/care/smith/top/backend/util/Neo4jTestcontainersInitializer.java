@@ -1,5 +1,7 @@
 package care.smith.top.backend.util;
 
+import care.smith.top.backend.model.neo4j.DocumentNodeEntity;
+import care.smith.top.top_document_query.adapter.DocumentReference;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -62,55 +64,66 @@ public class Neo4jTestcontainersInitializer
         Session session = driver.session()) {
       Map<String, String> typeMap = Map.of("d", "Document", "c", "Concept", "p", "Phrase");
       Map<String, String> idMap = Map.of("d", "docId", "c", "conceptId", "p", "phraseId");
-      AbstractNLPTest.documents1_2.forEach(
-          document ->
-              session.run(
-                  String.format(
-                      "CREATE (:Document {docId: '%s', name: '%s'})",
-                      document.getId(), document.getName())));
-      AbstractNLPTest.concepts1_2.forEach(
-          concept -> {
-            String labels =
-                concept.getLabels().stream()
-                    .map(s -> String.format("'%s'", s.trim()))
-                    .collect(Collectors.joining(","));
-            session.run(
-                String.format(
-                    "CREATE (:Concept {conceptId: '%s', labels: %s, corpusId: '%s'})",
-                    concept.getId(), String.format("[%s]", labels), exampleDatasource));
-          });
-      AbstractNLPTest.phrases1_2.forEach(
-          phrase ->
-              session.run(
-                  String.format(
-                      "CREATE (:Phrase {phraseId: '%s', phrase: '%s', exemplar: %s})",
-                      phrase.getId(), phrase.getText(), phrase.isExemplar())));
+      AbstractNLPTest.documents1_2.forEach(document -> {
+        var reference = document.getReference();
+        session.run(
+            "CREATE (:Document {referenceId: $referenceId, dataSourceId: $source, "
+                + "index: $index, docId: $docId, name: $name})",
+            Map.of(
+                "referenceId",
+                DocumentNodeEntity.identity(
+                    new DocumentReference(
+                        reference.getDataSourceId(),
+                        reference.getIndex(),
+                        reference.getDocumentId())),
+                "source",
+                reference.getDataSourceId(),
+                "index",
+                reference.getIndex(),
+                "docId",
+                reference.getDocumentId(),
+                "name",
+                document.getName()));
+      });
+      AbstractNLPTest.concepts1_2.forEach(concept -> {
+        String labels =
+            concept.getLabels().stream()
+                .map(s -> String.format("'%s'", s.trim()))
+                .collect(Collectors.joining(","));
+        session.run(
+            String.format(
+                "CREATE (:Concept {conceptId: '%s', labels: %s, corpusId: '%s'})",
+                concept.getId(), String.format("[%s]", labels), exampleDatasource));
+      });
+      AbstractNLPTest.phrases1_2.forEach(phrase ->
+          session.run(
+              String.format(
+                  "CREATE (:Phrase {phraseId: '%s', phrase: '%s', exemplar: %s})",
+                  phrase.getId(), phrase.getText(), phrase.isExemplar())));
 
-      relations.forEach(
-          (key, list) -> {
-            String sId = idMap.get(key.substring(0, 1));
-            String sType = typeMap.get(key.substring(0, 1));
-            list.forEach(
-                triple -> {
-                  String tId = idMap.get(triple.getRight().substring(0, 1));
-                  String tType = typeMap.get(triple.getRight().substring(0, 1));
-                  String rType = triple.getLeft();
-                  String rParam = triple.getMiddle();
-                  String query =
-                      String.format(
-                          "MATCH (s:%s), (t:%s) WHERE s.%s = '%s' AND t.%s = '%s' CREATE"
-                              + " (s)-[:%s%s]->(t)",
-                          sType,
-                          tType,
-                          sId,
-                          key,
-                          tId,
-                          triple.getRight(),
-                          rType,
-                          rParam != null ? rParam : "");
-                  session.run(query);
-                });
-          });
+      relations.forEach((key, list) -> {
+        String sId = idMap.get(key.substring(0, 1));
+        String sType = typeMap.get(key.substring(0, 1));
+        list.forEach(triple -> {
+          String tId = idMap.get(triple.getRight().substring(0, 1));
+          String tType = typeMap.get(triple.getRight().substring(0, 1));
+          String rType = triple.getLeft();
+          String rParam = triple.getMiddle();
+          String query =
+              String.format(
+                  "MATCH (s:%s), (t:%s) WHERE s.%s = '%s' AND t.%s = '%s' CREATE"
+                      + " (s)-[:%s%s]->(t)",
+                  sType,
+                  tType,
+                  sId,
+                  key,
+                  tId,
+                  triple.getRight(),
+                  rType,
+                  rParam != null ? rParam : "");
+          session.run(query);
+        });
+      });
     }
   }
 }

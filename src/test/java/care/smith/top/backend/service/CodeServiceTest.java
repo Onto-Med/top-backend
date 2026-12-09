@@ -79,48 +79,42 @@ public class CodeServiceTest extends AbstractJpaTest {
             null);
 
     Arrays.stream(CodeScope.values())
-        .forEach(
-            scope -> {
-              Category category = new Category();
-              Code code =
-                  codeService.getCode(
-                      URI.create("http://top.smith.care/test/terminology#" + codeName),
-                      "test",
-                      scope);
+        .forEach(scope -> {
+          Category category = new Category();
+          Code code =
+              codeService.getCode(
+                  URI.create("http://top.smith.care/test/terminology#" + codeName), "test", scope);
 
-              category
-                  .id(UUID.randomUUID().toString())
-                  .entityType(EntityType.CATEGORY)
-                  .addCodesItem(code);
+          category
+              .id(UUID.randomUUID().toString())
+              .entityType(EntityType.CATEGORY)
+              .addCodesItem(code);
 
-              assertThat(
-                      entityService.createEntity(
-                          organisation.getId(), repository.getId(), category))
-                  .isNotNull()
-                  .isInstanceOf(Category.class)
-                  .satisfies(
-                      c -> {
-                        assertThat(c.getCodes()).size().isEqualTo(1);
-                        Code codeEntity = c.getCodes().get(0);
+          assertThat(entityService.createEntity(organisation.getId(), repository.getId(), category))
+              .isNotNull()
+              .isInstanceOf(Category.class)
+              .satisfies(c -> {
+                assertThat(c.getCodes()).size().isEqualTo(1);
+                Code codeEntity = c.getCodes().get(0);
 
-                        assertThat(codeEntity).isEqualTo(code);
+                assertThat(codeEntity).isEqualTo(code);
 
-                        switch (scope) {
-                          case SUBTREE:
-                            assertThat(nodeCount(code)).isEqualTo(expectedSubtreeSize);
-                            assertThat(nodeCount(codeEntity)).isEqualTo(expectedSubtreeSize);
-                            break;
-                          case LEAVES:
-                            assertThat(leafCount(code)).isEqualTo(expectedLeafCount);
-                            assertThat(leafCount(codeEntity)).isEqualTo(expectedLeafCount);
-                            break;
-                          case SELF:
-                            assertThat(leafCount(code)).isEqualTo(1);
-                            assertThat(leafCount(codeEntity)).isEqualTo(1);
-                            break;
-                        }
-                      });
-            });
+                switch (scope) {
+                  case SUBTREE:
+                    assertThat(nodeCount(code)).isEqualTo(expectedSubtreeSize);
+                    assertThat(nodeCount(codeEntity)).isEqualTo(expectedSubtreeSize);
+                    break;
+                  case LEAVES:
+                    assertThat(leafCount(code)).isEqualTo(expectedLeafCount);
+                    assertThat(leafCount(codeEntity)).isEqualTo(expectedLeafCount);
+                    break;
+                  case SELF:
+                    assertThat(leafCount(code)).isEqualTo(1);
+                    assertThat(leafCount(codeEntity)).isEqualTo(1);
+                    break;
+                }
+              });
+        });
   }
 
   private int nodeCount(Code c) {

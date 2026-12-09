@@ -4,7 +4,11 @@ import care.smith.top.backend.service.ContentService;
 import care.smith.top.model.*;
 import care.smith.top.top_document_query.concept_graphs_api.ConceptPipelineManager;
 import care.smith.top.top_document_query.concept_graphs_api.model.ConceptGraphEntity;
+import care.smith.top.top_document_query.concept_graphs_api.model.FreshZipInput;
 import care.smith.top.top_document_query.concept_graphs_api.model.GraphStatsEntity;
+import care.smith.top.top_document_query.concept_graphs_api.model.PipelineMultipartConfigurations;
+import care.smith.top.top_document_query.concept_graphs_api.model.ServerInputBinding;
+import care.smith.top.top_document_query.concept_graphs_api.model.StoredPipelineConfiguration;
 import care.smith.top.top_document_query.concept_graphs_api.model.pipeline_response.PipelineFailEntity;
 import care.smith.top.top_document_query.concept_graphs_api.model.pipeline_response.PipelineResponseEntity;
 import jakarta.annotation.Nonnull;
@@ -58,18 +62,16 @@ public class ConceptGraphsService implements ContentService {
   public Map<String, ConceptGraphStat> getAllConceptGraphStatistics(String processName) {
     return pipelineManager
         .getGraphStatisticsForProcess(processName)
-        .map(
-            statistics -> {
-              if (statistics.getConceptGraphs() == null)
-                return new HashMap<String, ConceptGraphStat>();
-              return Arrays.stream(statistics.getConceptGraphs())
-                  .map(GraphStatsEntity::toApiModel)
-                  .collect(
-                      Collectors.toMap(
-                          ConceptGraphStat::getId,
-                          Function.identity(),
-                          (existing, replacement) -> existing));
-            })
+        .map(statistics -> {
+          if (statistics.getConceptGraphs() == null) return new HashMap<String, ConceptGraphStat>();
+          return Arrays.stream(statistics.getConceptGraphs())
+              .map(GraphStatsEntity::toApiModel)
+              .collect(
+                  Collectors.toMap(
+                      ConceptGraphStat::getId,
+                      Function.identity(),
+                      (existing, replacement) -> existing));
+        })
         .orElseGet(HashMap::new);
   }
 
@@ -103,21 +105,71 @@ public class ConceptGraphsService implements ContentService {
     return pipelineResponse.response(stringResponse).status(PipelineResponseStatus.FAILED);
   }
 
+  public Optional<StoredPipelineConfiguration> getStoredPipelineConfiguration(
+      String processId, String language) {
+    if (!cgApiEnabled || processId == null || processId.isBlank()) return Optional.empty();
+    try {
+      return pipelineManager.getStoredPipelineConfiguration(processId, language);
+    } catch (RuntimeException e) {
+      // Unavailable services and malformed legacy bindings are not verified input metadata.
+      return Optional.empty();
+    }
+  }
+
   public String getPipelineConfig(String processId, String language) {
-    return pipelineManager.getPipelineConfiguration(processId, language).orElse("{}");
+    if (processId == null) {
+      return pipelineManager
+          .getDefaultPipelineConfiguration(language)
+          .map(configuration -> new JSONObject(Map.of("config", configuration.config())).toString())
+          .orElse("{}");
+    }
+    return pipelineManager
+        .getStoredPipelineConfiguration(processId, language)
+        .map(configuration -> new JSONObject(Map.of("config", configuration.config())).toString())
+        .orElse("{}");
   }
 
   public PipelineResponse initPipeline(
-      File data,
+      ServerInputBinding input,
+      File documentServerConfiguration,
+      PipelineMultipartConfigurations configurations,
       File labels,
-      Map<String, File> configs,
       @Nonnull String processName,
       String language,
       Boolean skipPresent,
       Boolean returnStatistics) {
     PipelineResponseEntity pre =
         pipelineManager.startPipeline(
-            data, configs, labels, processName, language, skipPresent, returnStatistics);
+            input,
+            documentServerConfiguration,
+            configurations,
+            labels,
+            processName,
+            language,
+            skipPresent,
+            returnStatistics);
+    return addStatusToPipelineResponse(pre, processName);
+  }
+
+  public PipelineResponse initPipeline(
+      FreshZipInput input,
+      File data,
+      PipelineMultipartConfigurations configurations,
+      File labels,
+      @Nonnull String processName,
+      String language,
+      Boolean skipPresent,
+      Boolean returnStatistics) {
+    PipelineResponseEntity pre =
+        pipelineManager.startPipeline(
+            input,
+            data,
+            configurations,
+            labels,
+            processName,
+            language,
+            skipPresent,
+            returnStatistics);
     return addStatusToPipelineResponse(pre, processName);
   }
 
@@ -127,6 +179,7 @@ public class ConceptGraphsService implements ContentService {
       Boolean skipPresent,
       Boolean returnStatistics,
       @Nonnull JSONObject jsonBody,
+      ServerInputBinding input,
       JSONObject cgApiUrl) {
     String url = cgApiUrl.getString("url") + ":" + cgApiUrl.getString("port");
     try {
@@ -152,7 +205,7 @@ public class ConceptGraphsService implements ContentService {
     }
     PipelineResponseEntity pre =
         pipelineManager.startPipeline(
-            processName, language, skipPresent, returnStatistics, jsonBody);
+            processName, language, skipPresent, returnStatistics, jsonBody, input);
     return addStatusToPipelineResponse(pre, processName);
   }
 

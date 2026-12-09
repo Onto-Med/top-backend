@@ -31,19 +31,18 @@ class RepositoryServiceTest extends AbstractJpaTest {
 
     assertThat(repositoryService.createRepository(organisation.getId(), repository, null))
         .isNotNull()
-        .satisfies(
-            r -> {
-              assertThat(r.getId()).isEqualTo(repository.getId());
-              assertThat(r.getName()).isEqualTo(repository.getName());
-              assertThat(r.getDescription()).isEqualTo(repository.getDescription());
-              assertThat(r.isPrimary()).isFalse();
-              assertThat(r.getRepositoryType()).isEqualTo(repository.getRepositoryType());
-              assertThat(r.getCreatedAt()).isNotNull();
-              assertThat(r.getUpdatedAt()).isNotNull();
-              assertThat(r.getOrganisation())
-                  .isNotNull()
-                  .hasFieldOrPropertyWithValue("id", organisation.getId());
-            });
+        .satisfies(r -> {
+          assertThat(r.getId()).isEqualTo(repository.getId());
+          assertThat(r.getName()).isEqualTo(repository.getName());
+          assertThat(r.getDescription()).isEqualTo(repository.getDescription());
+          assertThat(r.isPrimary()).isFalse();
+          assertThat(r.getRepositoryType()).isEqualTo(repository.getRepositoryType());
+          assertThat(r.getCreatedAt()).isNotNull();
+          assertThat(r.getUpdatedAt()).isNotNull();
+          assertThat(r.getOrganisation())
+              .isNotNull()
+              .hasFieldOrPropertyWithValue("id", organisation.getId());
+        });
 
     assertThat(repositoryRepository.findById(repository.getId()))
         .isPresent()
@@ -58,13 +57,12 @@ class RepositoryServiceTest extends AbstractJpaTest {
     assertThat(
             repositoryService.createRepository(organisation.getId(), repository.id("repo_2"), null))
         .isNotNull()
-        .satisfies(
-            r -> {
-              assertThat(r.getId()).isEqualTo(repository.getId());
-              assertThat(r.getOrganisation())
-                  .isNotNull()
-                  .hasFieldOrPropertyWithValue("id", organisation.getId());
-            });
+        .satisfies(r -> {
+          assertThat(r.getId()).isEqualTo(repository.getId());
+          assertThat(r.getOrganisation())
+              .isNotNull()
+              .hasFieldOrPropertyWithValue("id", organisation.getId());
+        });
 
     assertThat(repositoryRepository.findAll())
         .map(RepositoryDao::getOrganisation)
@@ -96,9 +94,8 @@ class RepositoryServiceTest extends AbstractJpaTest {
     assertThat(repositoryService.createRepository(organisation.getId(), repository2, null))
         .isNotNull();
 
-    assertThatCode(
-            () ->
-                repositoryService.deleteRepository(repository1.getId(), organisation.getId(), null))
+    assertThatCode(() ->
+            repositoryService.deleteRepository(repository1.getId(), organisation.getId(), null))
         .doesNotThrowAnyException();
 
     assertThat(repositoryRepository.findById(repository1.getId())).isNotPresent();
@@ -110,16 +107,14 @@ class RepositoryServiceTest extends AbstractJpaTest {
         .hasValueSatisfying(
             r -> assertThat(r.getOrganisation().getId()).isEqualTo(organisation.getId()));
 
-    assertThatCode(
-            () ->
-                entityService.createEntity(
-                    organisation.getId(),
-                    repository2.getId(),
-                    new Entity().id("cat").entityType(EntityType.CATEGORY)))
+    assertThatCode(() ->
+            entityService.createEntity(
+                organisation.getId(),
+                repository2.getId(),
+                new Entity().id("cat").entityType(EntityType.CATEGORY)))
         .doesNotThrowAnyException();
-    assertThatCode(
-            () ->
-                repositoryService.deleteRepository(repository2.getId(), organisation.getId(), null))
+    assertThatCode(() ->
+            repositoryService.deleteRepository(repository2.getId(), organisation.getId(), null))
         .doesNotThrowAnyException();
 
     assertThat(repositoryRepository.count()).isEqualTo(0);
@@ -142,17 +137,16 @@ class RepositoryServiceTest extends AbstractJpaTest {
 
     assertThat(repositoryService.getRepository(organisation.getId(), repository.getId(), null))
         .isNotNull()
-        .satisfies(
-            r -> {
-              assertThat(r.getId()).isEqualTo(repository.getId());
-              assertThat(r.getName()).isEqualTo(repository.getName());
-              assertThat(r.getDescription()).isEqualTo(repository.getDescription());
-              assertThat(r.getCreatedAt()).isNotNull();
-              assertThat(r.getUpdatedAt()).isNotNull();
-              assertThat(r.getOrganisation())
-                  .isNotNull()
-                  .hasFieldOrPropertyWithValue("id", organisation.getId());
-            });
+        .satisfies(r -> {
+          assertThat(r.getId()).isEqualTo(repository.getId());
+          assertThat(r.getName()).isEqualTo(repository.getName());
+          assertThat(r.getDescription()).isEqualTo(repository.getDescription());
+          assertThat(r.getCreatedAt()).isNotNull();
+          assertThat(r.getUpdatedAt()).isNotNull();
+          assertThat(r.getOrganisation())
+              .isNotNull()
+              .hasFieldOrPropertyWithValue("id", organisation.getId());
+        });
 
     assertThatThrownBy(
             () -> repositoryService.getRepository(organisation.getId(), "does not exist", null))
@@ -184,29 +178,26 @@ class RepositoryServiceTest extends AbstractJpaTest {
             repositoryService.updateRepository(
                 organisation.getId(), repository.getId(), expected, null))
         .isNotNull()
-        .satisfies(
-            a -> {
-              assertThat(a.getId()).isEqualTo(repository.getId());
-              assertThat(a.getName()).isEqualTo(expected.getName());
-              assertThat(a.getDescription()).isEqualTo(expected.getDescription());
-              assertThat(a.getCreatedAt()).isNotNull();
-              assertThat(a.getUpdatedAt()).isAfter(repository.getUpdatedAt());
-              assertThat(a.getOrganisation())
-                  .isNotNull()
-                  .hasFieldOrPropertyWithValue("id", repository.getOrganisation().getId());
-            });
+        .satisfies(a -> {
+          assertThat(a.getId()).isEqualTo(repository.getId());
+          assertThat(a.getName()).isEqualTo(expected.getName());
+          assertThat(a.getDescription()).isEqualTo(expected.getDescription());
+          assertThat(a.getCreatedAt()).isNotNull();
+          assertThat(a.getUpdatedAt()).isAfter(repository.getUpdatedAt());
+          assertThat(a.getOrganisation())
+              .isNotNull()
+              .hasFieldOrPropertyWithValue("id", repository.getOrganisation().getId());
+        });
 
-    assertThatThrownBy(
-            () ->
-                repositoryService.updateRepository(
-                    organisation.getId(), "does not exist", expected, null))
+    assertThatThrownBy(() ->
+            repositoryService.updateRepository(
+                organisation.getId(), "does not exist", expected, null))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
 
-    assertThatThrownBy(
-            () ->
-                repositoryService.updateRepository(
-                    "does not exist", repository.getId(), expected, null))
+    assertThatThrownBy(() ->
+            repositoryService.updateRepository(
+                "does not exist", repository.getId(), expected, null))
         .isInstanceOf(ResponseStatusException.class)
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
   }

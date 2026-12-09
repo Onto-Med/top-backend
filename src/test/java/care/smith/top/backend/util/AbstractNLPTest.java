@@ -16,6 +16,7 @@ import care.smith.top.backend.service.nlp.PhraseService;
 import care.smith.top.model.ConceptCluster;
 import care.smith.top.model.Document;
 import care.smith.top.model.Phrase;
+import care.smith.top.top_document_query.adapter.DocumentReference;
 import care.smith.top.top_document_query.adapter.TextAdapter;
 import care.smith.top.top_document_query.adapter.config.Connection;
 import care.smith.top.top_document_query.adapter.config.TextAdapterConfig;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.neo4j.core.Neo4jClient;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -43,6 +45,7 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
       Set.of(
           new Document()
               .id("d1")
+              .reference(apiReference("d1"))
               .name("Document 1")
               .text("Document 1")
               .highlightedText("<div ref='documentText'>Document 1</div>"));
@@ -50,6 +53,7 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
       Set.of(
           new Document()
               .id("d2")
+              .reference(apiReference("d2"))
               .name("Document 2")
               .text("Document 2")
               .highlightedText("<div ref='documentText'>Document 2</div>"));
@@ -72,6 +76,22 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
   @Autowired protected DocumentNodeRepository documentNodeRepository;
   @Autowired protected PhraseDocumentRelationRepository relationRepository;
   @Autowired protected PhraseService phraseService;
+  @Autowired private Neo4jClient neo4jClient;
+
+  /**
+   * Remove only nodes owned by a graph-writing test's fresh UUID prefix, including partial imports.
+   */
+  protected void removeGraphFixture(String prefix) {
+    if (prefix == null) return;
+    neo4jClient
+        .query(
+            "MATCH (n) WHERE (n:Document AND n.dataSourceId STARTS WITH $prefix) "
+                + "OR (n:Phrase AND n.phraseId STARTS WITH $prefix) "
+                + "OR (n:Concept AND n.conceptId STARTS WITH $prefix) DETACH DELETE n")
+        .bind(prefix + "-")
+        .to("prefix")
+        .run();
+  }
 
   @DynamicPropertySource
   static void dbProperties(DynamicPropertyRegistry registry) {
@@ -110,6 +130,13 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
     if (conceptGraphsApiService != null) conceptGraphsApiService.stop(0);
   }
 
+  private static care.smith.top.model.DocumentReference apiReference(String id) {
+    return new care.smith.top.model.DocumentReference()
+        .dataSourceId(exampleDatasource)
+        .index("index")
+        .documentId(id);
+  }
+
   protected static DocumentService mockedDocumentService()
       throws IOException, InstantiationException {
     PageImpl<Document> page1 = new PageImpl<>(List.copyOf(documents1));
@@ -119,14 +146,23 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
             List.of(
                 documents1.stream().findFirst().orElseGet(Document::new),
                 documents2.stream().findFirst().orElseGet(Document::new)));
-    DocumentNodeEntity d1 = new DocumentNodeEntity("d1", "Document 1");
-    DocumentNodeEntity d2 = new DocumentNodeEntity("d2", "Document 2");
+    DocumentReference reference1 = new DocumentReference(exampleDatasource, "index", "d1");
+    DocumentReference reference2 = new DocumentReference(exampleDatasource, "index", "d2");
+    DocumentNodeEntity d1 = new DocumentNodeEntity(reference1, "Document 1");
+    DocumentNodeEntity d2 = new DocumentNodeEntity(reference2, "Document 2");
 
     TextAdapter adapter = mock(TextAdapter.class);
+    when(adapter.forIndex(anyString())).thenReturn(adapter);
     when(adapter.getDocumentById(eq("d1"), anyBoolean()))
         .thenReturn(Optional.of(documents1.stream().findFirst().orElseGet(Document::new)));
     when(adapter.getDocumentById(eq("d2"), anyBoolean()))
         .thenReturn(Optional.of(documents2.stream().findFirst().orElseGet(Document::new)));
+    when(adapter.getDocument(any(), anyBoolean()))
+        .thenAnswer(invocation -> {
+          care.smith.top.top_document_query.adapter.DocumentReference reference =
+              invocation.getArgument(0);
+          return adapter.getDocumentById(reference.documentId(), invocation.getArgument(1));
+        });
     when(adapter.getDocumentsByIdsPaged(eq(Set.of("d1", "d2")), anyInt(), anyBoolean()))
         .thenReturn(page1_2);
     when(adapter.getDocumentsByIdsPaged(eq(Set.of("d1")), anyInt(), anyBoolean()))
@@ -158,6 +194,8 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
 
     DocumentQueryService documentQueryService = mock(DocumentQueryService.class);
     TextAdapterConfig tac = new TextAdapterConfig();
+    tac.setId(exampleDatasource);
+    when(adapter.getConfig()).thenReturn(tac);
     Connection conn = new Connection();
     conn.setUrl("http://localhost");
     conn.setPort(String.valueOf(cgApi));
@@ -173,6 +211,15 @@ public abstract class AbstractNLPTest extends AbstractJpaTest {
         .thenReturn(List.of("d1", "d2"));
     when(documentService.textAdaptersDocumentCount()).thenReturn(page1_2.getTotalElements());
     when(documentService.getDocumentQueryService()).thenReturn(documentQueryService);
+
+    // Hydrate only the complete reference sets requested by graph-filtered listings.
+    when(documentService.getDocumentsForReferences(
+            eq(adapter), eq(Set.of(reference1, reference2)), anyInt()))
+        .thenReturn(page1_2);
+    when(documentService.getDocumentsForReferences(eq(adapter), eq(Set.of(reference1)), anyInt()))
+        .thenReturn(page1);
+    when(documentService.getDocumentsForReferences(eq(adapter), eq(Set.of(reference2)), anyInt()))
+        .thenReturn(page2);
 
     // CallRealMethod
     when(documentService.count()).thenCallRealMethod();

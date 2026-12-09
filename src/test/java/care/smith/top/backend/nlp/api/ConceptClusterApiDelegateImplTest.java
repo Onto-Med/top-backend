@@ -20,7 +20,7 @@ class ConceptClusterApiDelegateImplTest extends AbstractNLPTest {
   void setUp() throws IOException, InstantiationException {
     ConceptClusterService conceptClusterService =
         new ConceptClusterService(
-            conceptGraphsApiService.getAddress().getHostString(),
+            "http://localhost:" + conceptGraphsApiService.getAddress().getPort(),
             conceptClusterNodeRepository,
             phraseRepository,
             documentNodeRepository);
@@ -65,7 +65,8 @@ class ConceptClusterApiDelegateImplTest extends AbstractNLPTest {
         Set.copyOf(
             Objects.requireNonNull(
                     conceptClusterApi
-                        .getConceptClusterByDocumentId("d2", exampleDatasource, null, 0)
+                        .getConceptClusterByDocumentId(
+                            "d2", exampleDatasource, "index", null, exampleDatasource, 0)
                         .getBody())
                 .getContent()));
   }

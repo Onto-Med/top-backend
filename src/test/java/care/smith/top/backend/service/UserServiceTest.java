@@ -72,11 +72,10 @@ class UserServiceTest extends AbstractJpaTest {
     assertThat(userService.getUserById(user.getId()))
         .isNotEmpty()
         .get()
-        .satisfies(
-            u -> {
-              assertThat(u.getId()).isEqualTo(user.getId());
-              assertThat(u.getUsername()).isEqualTo(user.getUsername());
-            });
+        .satisfies(u -> {
+          assertThat(u.getId()).isEqualTo(user.getId());
+          assertThat(u.getUsername()).isEqualTo(user.getUsername());
+        });
   }
 
   @Test
