@@ -35,20 +35,17 @@ public class Neo4jTestcontainersInitializer
               List.of(
                   Triple.of(IN_CONCEPT_REL, null, "c2"), Triple.of(NEIGHBOR_OF_REL, null, "p1")));
   private static final String exampleDatasource = "exampledatasource";
-  private static Neo4jContainer<?> neo4j;
 
-  private static synchronized Neo4jContainer<?> neo4j() {
-    if (neo4j == null) {
-      neo4j = new Neo4jContainer<>("neo4j:5");
-      neo4j.start();
-      setUpNeo4jDb(neo4j);
-    }
+  static Neo4jContainer<?> startNeo4j() {
+    Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5");
+    neo4j.start();
+    setUpNeo4jDb(neo4j);
     return neo4j;
   }
 
   @Override
   public void initialize(ConfigurableApplicationContext applicationContext) {
-    Neo4jContainer<?> container = neo4j();
+    Neo4jContainer<?> container = SharedTestcontainers.neo4j();
 
     TestPropertyValues.of(
             "spring.neo4j.uri=" + container.getBoltUrl(),
