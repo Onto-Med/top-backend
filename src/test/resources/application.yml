@@ -5,7 +5,8 @@ server:
 
 logging:
   level:
-    root: INFO
+    root: WARN
+    liquibase: WARN
     org:
       springframework:
         security:
@@ -19,6 +20,8 @@ logging:
           incubating: ERROR
 
 spring:
+  main:
+    banner-mode: off
   neo4j:
     connection-timeout: ${DB_NEO4J_CONNECTION_TIMEOUT:30}s
   liquibase:
