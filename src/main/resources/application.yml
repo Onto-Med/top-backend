@@ -15,6 +15,7 @@ openapi:
 logging:
   level:
     root: INFO
+    liquibase: WARN
     org:
       springframework:
         data:
