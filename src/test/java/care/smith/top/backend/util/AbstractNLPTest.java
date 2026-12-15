@@ -26,7 +26,6 @@ import java.net.InetSocketAddress;
 import java.util.*;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.neo4j.core.Neo4jClient;
@@ -35,7 +34,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.TestSocketUtils;
 
-@ExtendWith(Neo4jTestcontainersInitializer.class)
 @ContextConfiguration(
     classes = TopBackendApplication.class,
     initializers = Neo4jTestcontainersInitializer.class)

@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.tuple.Triple;
-import org.junit.jupiter.api.extension.AfterAllCallback;
-import org.junit.jupiter.api.extension.ExtensionContext;
 import org.neo4j.driver.AuthToken;
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Driver;
@@ -19,7 +17,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.testcontainers.containers.Neo4jContainer;
 
 public class Neo4jTestcontainersInitializer
-    implements ApplicationContextInitializer<ConfigurableApplicationContext>, AfterAllCallback {
+    implements ApplicationContextInitializer<ConfigurableApplicationContext> {
   private static final String HAS_PHRASE_REL = "HAS_PHRASE";
   private static final String IN_CONCEPT_REL = "IN_CONCEPT";
   private static final String NEIGHBOR_OF_REL = "NEIGHBOR_OF";
@@ -37,28 +35,29 @@ public class Neo4jTestcontainersInitializer
               List.of(
                   Triple.of(IN_CONCEPT_REL, null, "c2"), Triple.of(NEIGHBOR_OF_REL, null, "p1")));
   private static final String exampleDatasource = "exampledatasource";
+  private static Neo4jContainer<?> neo4j;
 
-  Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5");
-
-  @Override
-  public void afterAll(ExtensionContext context) {
-    if (neo4j != null) neo4j.stop();
+  private static synchronized Neo4jContainer<?> neo4j() {
+    if (neo4j == null) {
+      neo4j = new Neo4jContainer<>("neo4j:5");
+      neo4j.start();
+      setUpNeo4jDb(neo4j);
+    }
+    return neo4j;
   }
 
   @Override
   public void initialize(ConfigurableApplicationContext applicationContext) {
-    neo4j.start();
+    Neo4jContainer<?> container = neo4j();
 
     TestPropertyValues.of(
-            "spring.neo4j.uri=" + neo4j.getBoltUrl(),
+            "spring.neo4j.uri=" + container.getBoltUrl(),
             "spring.neo4j.authentication.username=" + "neo4j",
-            "spring.neo4j.authentication.password=" + neo4j.getAdminPassword())
+            "spring.neo4j.authentication.password=" + container.getAdminPassword())
         .applyTo(applicationContext.getEnvironment());
-
-    setUpNeo4jDb();
   }
 
-  private void setUpNeo4jDb() {
+  private static void setUpNeo4jDb(Neo4jContainer<?> neo4j) {
     AuthToken authToken = AuthTokens.basic("neo4j", neo4j.getAdminPassword());
     try (Driver driver = GraphDatabase.driver(neo4j.getBoltUrl(), authToken);
         Session session = driver.session()) {

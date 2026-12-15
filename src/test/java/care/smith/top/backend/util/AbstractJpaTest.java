@@ -19,13 +19,11 @@ import care.smith.top.backend.service.OrganisationService;
 import care.smith.top.backend.service.RepositoryService;
 import care.smith.top.backend.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ContextConfiguration;
 
 @SpringBootTest
-@ExtendWith(PostgreSqlTestcontainersInitializer.class)
 @ContextConfiguration(
     classes = TopBackendApplication.class,
     initializers = PostgreSqlTestcontainersInitializer.class)
