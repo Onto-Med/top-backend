@@ -31,6 +31,8 @@ logging:
           incubating: ERROR
 
 spring:
+  main:
+    banner-mode: off
   max-batch-size: ${MAX_BATCH_SIZE:100}
   neo4j:
     uri: bolt://${DB_NEO4J_HOST:localhost}:${DB_NEO4J_PORT:7687}

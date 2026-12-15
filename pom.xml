@@ -266,6 +266,7 @@
                     <argLine>
                         --add-opens java.base/java.nio=ALL-UNNAMED
                         --add-opens java.base/java.lang=ALL-UNNAMED
+                        -XX:+EnableDynamicAgentLoading
                     </argLine>
                 </configuration>
             </plugin>
