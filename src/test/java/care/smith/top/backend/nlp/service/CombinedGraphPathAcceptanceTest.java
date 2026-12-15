@@ -76,8 +76,6 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
     client = new ElasticsearchClient(transport);
     // Separate routes leave the legacy fixtures unchanged.
     conceptGraphsApiService.createContext(
-        "/graph/" + prefix, CombinedGraphPathAcceptanceTest::reply);
-    conceptGraphsApiService.createContext(
         "/pipeline/configuration", CombinedGraphPathAcceptanceTest::reply);
   }
 
@@ -135,6 +133,8 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
   }
 
   private void graph(String graph, String phrase, List<Map<String, Object>> documents) {
+    conceptGraphsApiService.createContext(
+        "/graph/" + graph, CombinedGraphPathAcceptanceTest::reply);
     responses.put(
         "/graph/" + graph,
         Map.of(
