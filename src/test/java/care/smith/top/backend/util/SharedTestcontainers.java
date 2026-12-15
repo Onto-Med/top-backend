@@ -23,8 +23,7 @@ final class SharedTestcontainers {
   private static final CompletableFuture<Neo4jContainer<?>> NEO4J =
       CompletableFuture.supplyAsync(Neo4jTestcontainersInitializer::startNeo4j, STARTER);
   private static final CompletableFuture<GenericContainer<?>> ELASTICSEARCH =
-      CompletableFuture.supplyAsync(
-          ElasticsearchTestcontainers::startElasticsearch, STARTER);
+      CompletableFuture.supplyAsync(ElasticsearchTestcontainers::startElasticsearch, STARTER);
 
   private SharedTestcontainers() {}
 
