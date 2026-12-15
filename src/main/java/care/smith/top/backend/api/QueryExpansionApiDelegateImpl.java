@@ -462,7 +462,8 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
       String firstTerm = concept.getTerms().get(0);
       if (firstTerm != null && !firstTerm.isBlank()) return firstTerm.trim();
     }
-    if (concept.getLabel() != null && !concept.getLabel().isBlank()) return concept.getLabel().trim();
+    if (concept.getLabel() != null && !concept.getLabel().isBlank())
+      return concept.getLabel().trim();
     return "Query expansion concept";
   }
 
