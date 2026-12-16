@@ -99,7 +99,7 @@ class QueryExpansionApiDelegateImplTest {
                 "Carditis"),
             "Unused label",
             null);
-    assertEquals(" Myocarditis ", draft.getTitles().getFirst().getText());
+    assertEquals("Myocarditis", draft.getTitles().getFirst().getText());
     assertEquals(
         List.of(
             new LocalisableText().lang("en").text("Inflammation"),
