@@ -364,6 +364,19 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
                 concept.getCategory(), language, sourceConcept, categoryDraftsByCategory, context);
         SingleConcept draft =
             createSingleConceptDraft(getConceptTitle(concept), language, categoryDraft);
+        if (concept.getTerms() != null) {
+          Set<String> seenTerms = new HashSet<>();
+          seenTerms.add(getTitleText(draft).trim().toLowerCase(Locale.ROOT));
+          List<LocalisableText> synonyms = new ArrayList<>();
+          for (String term : concept.getTerms()) {
+            if (term == null || term.isBlank()) continue;
+            String trimmedTerm = term.trim();
+            if (seenTerms.add(trimmedTerm.toLowerCase(Locale.ROOT))) {
+              synonyms.add(localisableText(language, trimmedTerm));
+            }
+          }
+          if (!synonyms.isEmpty()) draft.synonyms(synonyms);
+        }
         termDraftsByKey.put(concept.getId(), draft);
         draftIdByConceptGraphId.put(concept.getId(), draft.getId());
         draftTitleById.put(draft.getId(), getTitleText(draft));
@@ -446,9 +459,11 @@ public class QueryExpansionApiDelegateImpl implements QueryExpansionApiDelegate 
 
   private String getConceptTitle(QueryExpansionConcept concept) {
     if (concept.getTerms() != null && !concept.getTerms().isEmpty()) {
-      return concept.getTerms().get(0);
+      String firstTerm = concept.getTerms().get(0);
+      if (firstTerm != null && !firstTerm.isBlank()) return firstTerm.trim();
     }
-    if (concept.getLabel() != null && !concept.getLabel().isBlank()) return concept.getLabel();
+    if (concept.getLabel() != null && !concept.getLabel().isBlank())
+      return concept.getLabel().trim();
     return "Query expansion concept";
   }
 
