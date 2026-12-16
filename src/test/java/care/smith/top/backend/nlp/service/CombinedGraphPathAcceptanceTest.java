@@ -8,6 +8,7 @@ import care.smith.top.backend.api.nlp.DocumentApiDelegateImpl;
 import care.smith.top.backend.model.neo4j.DocumentNodeEntity;
 import care.smith.top.backend.service.nlp.*;
 import care.smith.top.backend.util.AbstractNLPTest;
+import care.smith.top.backend.util.ElasticsearchTestcontainers;
 import care.smith.top.model.*;
 import care.smith.top.top_document_query.adapter.DocumentReference;
 import care.smith.top.top_document_query.adapter.config.Connection;
@@ -19,7 +20,6 @@ import co.elastic.clients.transport.rest_client.RestClientTransport;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.http.HttpHost;
@@ -28,7 +28,6 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 
 /**
  * Combined Java path only: fixture HTTP, real installed client, isolated ES and Neo4j, direct
@@ -58,17 +57,7 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
 
   @BeforeAll
   static void startElasticsearchAndFixtureRoutes() {
-    es =
-        new GenericContainer<>("docker.elastic.co/elasticsearch/elasticsearch:8.19.23")
-            .withEnv("discovery.type", "single-node")
-            .withEnv("xpack.security.enabled", "false")
-            .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
-            .withExposedPorts(9200)
-            .withCreateContainerCmdModifier(
-                cmd -> cmd.getHostConfig().withMemory(1536L * 1024 * 1024))
-            .waitingFor(Wait.forHttp("/").forStatusCode(200))
-            .withStartupTimeout(Duration.ofSeconds(90));
-    es.start();
+    es = ElasticsearchTestcontainers.elasticsearch();
     transport =
         new RestClientTransport(
             RestClient.builder(new HttpHost(es.getHost(), es.getMappedPort(9200))).build(),
@@ -93,12 +82,8 @@ class CombinedGraphPathAcceptanceTest extends AbstractNLPTest {
   }
 
   @AfterAll
-  static void stopElasticsearch() throws IOException {
-    try {
-      if (transport != null) transport.close();
-    } finally {
-      if (es != null) es.stop();
-    }
+  static void closeTransport() throws IOException {
+    if (transport != null) transport.close();
   }
 
   private ElasticsearchAdapter adapter() {
