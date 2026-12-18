@@ -36,11 +36,11 @@ jobs:
           server-id: github
           settings-path: ${{ github.workspace }}
           cache: 'maven'
-      - name: Check Google Java Style
-        uses: axel-op/googlejavaformat-action@v4
+      - uses: axel-op/googlejavaformat-action@v4
         with:
           args: "--skip-reflowing-long-strings --replace"
-          skip-commit: true
+          skip-commit: false
+          commit-message: "Fix formatting"
           files: src/**/java/**/*.java
       - name: Print diffs
         run: git --no-pager diff --exit-code
