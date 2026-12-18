@@ -28,11 +28,10 @@ class ConceptGraphsServiceTest extends AbstractNLPTest {
         conceptGraphsService.getConceptGraphForIdAndProcess("0", "process_id");
     assertThat(conceptGraph)
         .isNotNull()
-        .satisfies(
-            c -> {
-              assertThat(c.getAdjacency()).hasSize(3);
-              assertThat(c.getNodes()).hasSize(3);
-            });
+        .satisfies(c -> {
+          assertThat(c.getAdjacency()).hasSize(3);
+          assertThat(c.getNodes()).hasSize(3);
+        });
   }
 
   @Test

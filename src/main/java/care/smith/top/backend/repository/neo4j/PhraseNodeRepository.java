@@ -13,11 +13,11 @@ public interface PhraseNodeRepository
 
   @Query(
       "MATCH (d:Document)-[:HAS_PHRASE]-(p:Phrase)-[:IN_CONCEPT]->(c:Concept {corpusId: $corpusId})"
-          + "WHERE (d.docId = $documentId)"
+          + "WHERE (d.docId = $documentId AND d.dataSourceId = $dataSourceId AND d.index = $index) "
           + "AND (NOT $exemplarOnly OR NOT (p.exemplar XOR $exemplarOnly))"
           + "RETURN DISTINCT p;")
   List<PhraseNodeEntity> getPhrasesForDocument(
-      String documentId, String corpusId, Boolean exemplarOnly);
+      String documentId, String dataSourceId, String index, String corpusId, Boolean exemplarOnly);
 
   @Query(
       "OPTIONAL MATCH (n:Phrase {phraseId: $phraseId})-[:IN_CONCEPT]->(c:Concept {corpusId: $corpusId})"

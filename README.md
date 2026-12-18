@@ -42,12 +42,47 @@ instructions.
     * `CONCEPT_GRAPHS_API_ENDPOINT`: API endpoint of the concept-graphs service, defaults to `http://localhost:9007`
     * `CONCEPT_GRAPHS_API_ENABLED`: Whether the concept-graphs-api should be available.
     * `MAX_COMBINED_DOCUMENTS_UPLOAD`: restricts the maximum combined upload size of a document batch (defaults to 2MB); should be on par with the respective value in the frontend
-
    OAuth2 related:
     * `OAUTH2_ENABLED`: enable or disable oauth2, defaults to `false`
     * `OAUTH2_URL`: base URL of the OAuth2 server, defaults to `http://127.0.0.1:8081`
     * `OAUTH2_DOCKER_URL`: This URL defaults to `OAUTH2_URL`. In a docker setup, you can use it to configure the Docker network internal URL to access the OAuth2 server. In this case, JWTs are verified agains `OAUTH2_DOCKER_URL`, whereas `OAUTH2_URL` is used to verify the issuer of JWTs.
-    * `OAUTH2_REALM`: name of the OAuth2 realm to be used for authentication
+    * `OAUTH2_REALM`: name of the OAuth2 realm to be used for authentication  
+
+   Query expansion related:  
+   Configure the backend-owned LLM settings in Spring's `application.yml`, for example:
+
+   ```yaml
+   top:
+     documents:
+       concept-graphs-api:
+         enabled: true
+         uri: http://localhost:9007
+       query-expansion:
+         llm:
+           model: alias-fast
+           provider: blablador
+           base-url: https://api.blablador.fz-juelich.de/v1/
+           api-key: ${LLM_API_KEY}
+           no-structured-output: true
+   ```
+
+   * `model`, `provider` and `base-url` must match the model and provider endpoint available in your deployment.
+     This example uses Blablador; provider-specific requirements still apply.
+   * `api-key` references an environment variable; supply `LLM_API_KEY` securely rather than storing credentials in YAML
+     or adapter files.
+   * `no-structured-output` skips structured-output mode for models that do not support it.
+   * `top.documents.concept-graphs-api.enabled` must be `true`, and `uri` must point to a reachable Concept Graphs service.
+
+   Each document data-source adapter must also opt in with this top-level setting:
+
+   ```yaml
+   queryExpansion:
+     enabled: true
+   ```
+
+   The adapter setting enables query expansion for that data source; it does not configure the LLM.
+   The backend forwards its LLM configuration to Concept Graphs with every expansion request.
+   There is no separate Concept Graphs activation API to call.
 2. Start the PostgreSQL database ([see dockerhub](https://hub.docker.com/_/postgres)). Please review the documentation
    for production use.
     ```sh

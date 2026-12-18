@@ -38,12 +38,18 @@ class PhraseApiDelegateImplTest extends AbstractNLPTest {
     Assertions.assertEquals(
         phrases2,
         Objects.requireNonNull(
-                phraseApi.getPhrasesByDocumentId("d1", exampleDatasource, null, null, 0).getBody())
+                phraseApi
+                    .getPhrasesByDocumentId(
+                        "d1", exampleDatasource, "index", null, exampleDatasource, null, 0)
+                    .getBody())
             .getContent());
     Assertions.assertEquals(
         phrases1_2,
         Objects.requireNonNull(
-                phraseApi.getPhrasesByDocumentId("d2", exampleDatasource, null, null, 0).getBody())
+                phraseApi
+                    .getPhrasesByDocumentId(
+                        "d2", exampleDatasource, "index", null, exampleDatasource, null, 0)
+                    .getBody())
             .getContent());
   }
 

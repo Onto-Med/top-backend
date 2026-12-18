@@ -3,6 +3,7 @@ package care.smith.top.backend.nlp.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import care.smith.top.backend.util.AbstractNLPTest;
+import care.smith.top.top_document_query.adapter.DocumentReference;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -49,11 +50,20 @@ class PhraseServiceTest extends AbstractNLPTest {
 
   @Test
   void getPhrasesForDocument() {
-    assertThat(phraseService.getPhrasesForDocument("d1", exampleDatasource, false))
+    assertThat(
+            phraseService.getPhrasesForDocument(
+                new DocumentReference(exampleDatasource, "index", "d1"), exampleDatasource, false))
         .isEqualTo(phrases2);
-    assertThat(Set.copyOf(phraseService.getPhrasesForDocument("d2", exampleDatasource, false)))
+    assertThat(
+            Set.copyOf(
+                phraseService.getPhrasesForDocument(
+                    new DocumentReference(exampleDatasource, "index", "d2"),
+                    exampleDatasource,
+                    false)))
         .isEqualTo(Set.copyOf(phrases1_2));
-    assertThat(phraseService.getPhrasesForDocument("d2", exampleDatasource, true))
+    assertThat(
+            phraseService.getPhrasesForDocument(
+                new DocumentReference(exampleDatasource, "index", "d2"), exampleDatasource, true))
         .isEqualTo(phrases1);
   }
 

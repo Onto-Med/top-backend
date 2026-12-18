@@ -16,7 +16,7 @@ public class CodeDao {
 
   @Id @GeneratedValue private Long id;
 
-  @ManyToOne()
+  @ManyToOne
   @JoinColumn(name = "parent_id", referencedColumnName = "id")
   private CodeDao parent;
 

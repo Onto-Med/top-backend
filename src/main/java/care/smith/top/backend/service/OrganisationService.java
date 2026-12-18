@@ -158,10 +158,8 @@ public class OrganisationService implements ContentService {
     OrganisationDao organisation =
         organisationRepository
             .findById(organisationId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Organisation does not exist."));
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation does not exist."));
     UserDao user =
         userService
             .getUserById(organisationMembership.getUser().getId())
@@ -179,10 +177,8 @@ public class OrganisationService implements ContentService {
     OrganisationDao organisation =
         organisationRepository
             .findById(organisationId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Organisation does not exist."));
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation does not exist."));
     UserDao user =
         userService
             .getUserById(organisationMembership.getUser().getId())
@@ -197,10 +193,8 @@ public class OrganisationService implements ContentService {
     OrganisationDao organisation =
         organisationRepository
             .findById(organisationId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Organisation does not exist."));
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation does not exist."));
 
     return organisation.getDataSourcesByQueryType(queryType).stream()
         .map(OrganisationDataSourceDao::getDataSourceId)
@@ -213,10 +207,8 @@ public class OrganisationService implements ContentService {
     OrganisationDao organisation =
         organisationRepository
             .findById(organisationId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Organisation does not exist."));
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation does not exist."));
 
     OrganisationDataSourceDao dataSourceDao =
         new OrganisationDataSourceDao(organisation, dataSource.getId(), dataSource.getQueryType());
@@ -229,10 +221,8 @@ public class OrganisationService implements ContentService {
     OrganisationDao organisation =
         organisationRepository
             .findById(organisationId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Organisation does not exist."));
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation does not exist."));
 
     if (!organisation.removeDataSource(dataSource.getId(), dataSource.getQueryType()))
       throw new ResponseStatusException(

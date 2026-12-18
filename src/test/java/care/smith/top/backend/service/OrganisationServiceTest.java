@@ -30,15 +30,14 @@ class OrganisationServiceTest extends AbstractJpaTest {
 
     assertThat(organisationService.createOrganisation(superOrganisation))
         .isNotNull()
-        .satisfies(
-            a -> {
-              assertThat(a).isNotNull();
-              assertThat(a.getId()).isEqualTo(superOrganisation.getId());
-              assertThat(a.getName()).isEqualTo(superOrganisation.getName());
-              assertThat(a.getDescription()).isEqualTo(superOrganisation.getDescription());
-              assertThat(a.getCreatedAt()).isNotNull();
-              assertThat(a.getSuperOrganisation()).isNull();
-            });
+        .satisfies(a -> {
+          assertThat(a).isNotNull();
+          assertThat(a.getId()).isEqualTo(superOrganisation.getId());
+          assertThat(a.getName()).isEqualTo(superOrganisation.getName());
+          assertThat(a.getDescription()).isEqualTo(superOrganisation.getDescription());
+          assertThat(a.getCreatedAt()).isNotNull();
+          assertThat(a.getSuperOrganisation()).isNull();
+        });
 
     assertThatThrownBy(() -> organisationService.createOrganisation(superOrganisation))
         .isInstanceOf(ResponseStatusException.class)
@@ -53,17 +52,16 @@ class OrganisationServiceTest extends AbstractJpaTest {
 
     assertThat(organisationService.createOrganisation(subOrganisation1))
         .isNotNull()
-        .satisfies(
-            a -> {
-              assertThat(a).isNotNull();
-              assertThat(a.getId()).isEqualTo(subOrganisation1.getId());
-              assertThat(a.getName()).isEqualTo(subOrganisation1.getName());
-              assertThat(a.getDescription()).isNull();
-              assertThat(a.getCreatedAt()).isNotNull();
-              assertThat(a.getSuperOrganisation())
-                  .isNotNull()
-                  .hasFieldOrPropertyWithValue("id", superOrganisation.getId());
-            });
+        .satisfies(a -> {
+          assertThat(a).isNotNull();
+          assertThat(a.getId()).isEqualTo(subOrganisation1.getId());
+          assertThat(a.getName()).isEqualTo(subOrganisation1.getName());
+          assertThat(a.getDescription()).isNull();
+          assertThat(a.getCreatedAt()).isNotNull();
+          assertThat(a.getSuperOrganisation())
+              .isNotNull()
+              .hasFieldOrPropertyWithValue("id", superOrganisation.getId());
+        });
 
     /* Create another sub organisation */
     Organisation subOrganisation2 =
@@ -75,23 +73,20 @@ class OrganisationServiceTest extends AbstractJpaTest {
     /* Check DB consistence */
     assertThat(organisationService.getOrganisation(superOrganisation.getId(), null))
         .isNotNull()
-        .satisfies(
-            o -> {
-              assertThat(o.getName()).isEqualTo(superOrganisation.getName());
-              assertThat(o.getDescription()).isEqualTo(superOrganisation.getDescription());
-              assertThat(o.getCreatedAt()).isNotNull();
-              assertThat(o.getUpdatedAt()).isNotNull();
-            });
+        .satisfies(o -> {
+          assertThat(o.getName()).isEqualTo(superOrganisation.getName());
+          assertThat(o.getDescription()).isEqualTo(superOrganisation.getDescription());
+          assertThat(o.getCreatedAt()).isNotNull();
+          assertThat(o.getUpdatedAt()).isNotNull();
+        });
 
     Arrays.asList(subOrganisation1.getId(), subOrganisation2.getId())
-        .forEach(
-            id ->
-                assertThat(organisationRepository.findById(id))
-                    .isPresent()
-                    .hasValueSatisfying(
-                        o ->
-                            assertThat(o.getSuperOrganisation().getId())
-                                .isEqualTo(superOrganisation.getId())));
+        .forEach(id ->
+            assertThat(organisationRepository.findById(id))
+                .isPresent()
+                .hasValueSatisfying(o ->
+                    assertThat(o.getSuperOrganisation().getId())
+                        .isEqualTo(superOrganisation.getId())));
 
     assertThat(organisationService.count()).isEqualTo(3);
   }
@@ -127,15 +122,14 @@ class OrganisationServiceTest extends AbstractJpaTest {
             organisationService.updateOrganisationById(
                 superOrganisation.getId(), superOrganisation))
         .isNotNull()
-        .satisfies(
-            a -> {
-              assertThat(a).isNotNull();
-              assertThat(a.getId()).isEqualTo(superOrganisation.getId());
-              assertThat(a.getName()).isNotNull().isEqualTo(superOrganisation.getName());
-              assertThat(a.getDescription()).isEqualTo(superOrganisation.getDescription());
-              assertThat(a.getCreatedAt()).isNotNull();
-              assertThat(a.getUpdatedAt()).isAfter(actual.getUpdatedAt());
-            });
+        .satisfies(a -> {
+          assertThat(a).isNotNull();
+          assertThat(a.getId()).isEqualTo(superOrganisation.getId());
+          assertThat(a.getName()).isNotNull().isEqualTo(superOrganisation.getName());
+          assertThat(a.getDescription()).isEqualTo(superOrganisation.getDescription());
+          assertThat(a.getCreatedAt()).isNotNull();
+          assertThat(a.getUpdatedAt()).isAfter(actual.getUpdatedAt());
+        });
 
     subOrganisation1.name("Sub organisation 1");
 
@@ -144,25 +138,23 @@ class OrganisationServiceTest extends AbstractJpaTest {
     assertThat(
             organisationService.updateOrganisationById(subOrganisation1.getId(), subOrganisation1))
         .isNotNull()
-        .satisfies(
-            a -> {
-              assertThat(a).isNotNull();
-              assertThat(a.getName()).isEqualTo(subOrganisation1.getName());
-              assertThat(a.getSuperOrganisation())
-                  .isNotNull()
-                  .hasFieldOrPropertyWithValue("id", superOrganisation.getId());
-              assertThat(a.getCreatedAt()).isNotNull();
-              assertThat(a.getUpdatedAt()).isAfter(actual.getUpdatedAt());
-            });
+        .satisfies(a -> {
+          assertThat(a).isNotNull();
+          assertThat(a.getName()).isEqualTo(subOrganisation1.getName());
+          assertThat(a.getSuperOrganisation())
+              .isNotNull()
+              .hasFieldOrPropertyWithValue("id", superOrganisation.getId());
+          assertThat(a.getCreatedAt()).isNotNull();
+          assertThat(a.getUpdatedAt()).isAfter(actual.getUpdatedAt());
+        });
 
     assertThat(organisationRepository.findById(subOrganisation2.getId()))
         .isPresent()
-        .hasValueSatisfying(
-            o -> {
-              assertThat(o.getName()).isNull();
-              assertThat(o.getSuperOrganisation().getId()).isEqualTo(superOrganisation.getId());
-              assertThat(o.getCreatedAt()).isNotNull();
-            });
+        .hasValueSatisfying(o -> {
+          assertThat(o.getName()).isNull();
+          assertThat(o.getSuperOrganisation().getId()).isEqualTo(superOrganisation.getId());
+          assertThat(o.getCreatedAt()).isNotNull();
+        });
   }
 
   @Test
@@ -222,20 +214,18 @@ class OrganisationServiceTest extends AbstractJpaTest {
 
     assertThat(organisationService.getOrganisation(subOrganisation.getId(), null))
         .isNotNull()
-        .satisfies(
-            o -> {
-              assertThat(o.getId()).isEqualTo(subOrganisation.getId());
-              assertThat(o.getName()).isEqualTo(subOrganisation.getName());
-              assertThat(o.getDescription()).isNull();
-              assertThat(o.getCreatedAt()).isNotNull();
-              assertThat(o.getSuperOrganisation())
-                  .isNotNull()
-                  .satisfies(
-                      so -> {
-                        assertThat(so.getId()).isEqualTo(superOrganisation.getId());
-                        assertThat(so.getName()).isEqualTo(superOrganisation.getName());
-                      });
-            });
+        .satisfies(o -> {
+          assertThat(o.getId()).isEqualTo(subOrganisation.getId());
+          assertThat(o.getName()).isEqualTo(subOrganisation.getName());
+          assertThat(o.getDescription()).isNull();
+          assertThat(o.getCreatedAt()).isNotNull();
+          assertThat(o.getSuperOrganisation())
+              .isNotNull()
+              .satisfies(so -> {
+                assertThat(so.getId()).isEqualTo(superOrganisation.getId());
+                assertThat(so.getName()).isEqualTo(superOrganisation.getName());
+              });
+        });
   }
 
   @Test

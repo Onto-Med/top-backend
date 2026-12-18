@@ -91,20 +91,17 @@ class PhenotypeQueryServiceTest extends AbstractJpaTest {
     assertThat(queryService.getQueries(orga.getId(), repo1.getId(), null))
         .map(PhenotypeQuery.class::cast)
         .isNotNull()
-        .anySatisfy(
-            q -> {
-              assertThat(q.getId()).isEqualTo(query.getId());
-              assertThat(q.getDataSource()).isEqualTo(query.getDataSource());
-              assertThat(q.getCriteria()).size().isEqualTo(1);
-              assertThat(q.getCriteria().get(0))
-                  .satisfies(
-                      c -> {
-                        assertThat(c.getSubjectId())
-                            .isEqualTo(query.getCriteria().get(0).getSubjectId());
-                        assertThat(c.getDateTimeRestriction())
-                            .isEqualTo(query.getCriteria().get(0).getDateTimeRestriction());
-                      });
-            })
+        .anySatisfy(q -> {
+          assertThat(q.getId()).isEqualTo(query.getId());
+          assertThat(q.getDataSource()).isEqualTo(query.getDataSource());
+          assertThat(q.getCriteria()).size().isEqualTo(1);
+          assertThat(q.getCriteria().get(0))
+              .satisfies(c -> {
+                assertThat(c.getSubjectId()).isEqualTo(query.getCriteria().get(0).getSubjectId());
+                assertThat(c.getDateTimeRestriction())
+                    .isEqualTo(query.getCriteria().get(0).getDateTimeRestriction());
+              });
+        })
         .size()
         .isEqualTo(1);
 
@@ -113,16 +110,15 @@ class PhenotypeQueryServiceTest extends AbstractJpaTest {
         .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
 
     assertThat(queryService.getQueryById(orga.getId(), repo1.getId(), query.getId()))
-        .satisfies(
-            r -> {
-              assertThat(r.getId()).isEqualTo(query.getId());
-              assertThat(r.getResult().getCreatedAt()).isNotNull();
-              assertThat(r.getResult().getFinishedAt()).isNotNull();
-              assertThat(r.getResult().getCreatedAt().compareTo(r.getResult().getFinishedAt()))
-                  .isLessThanOrEqualTo(0);
-              assertThat(r.getResult().getCount()).isEqualTo(0);
-              assertThat(r.getResult().getState()).isNotNull();
-            });
+        .satisfies(r -> {
+          assertThat(r.getId()).isEqualTo(query.getId());
+          assertThat(r.getResult().getCreatedAt()).isNotNull();
+          assertThat(r.getResult().getFinishedAt()).isNotNull();
+          assertThat(r.getResult().getCreatedAt().compareTo(r.getResult().getFinishedAt()))
+              .isLessThanOrEqualTo(0);
+          assertThat(r.getResult().getCount()).isEqualTo(0);
+          assertThat(r.getResult().getState()).isNotNull();
+        });
 
     queryService.deleteQuery(orga.getId(), repo1.getId(), query.getId());
     assertThat(storageProvider.getJobStats().getSucceeded()).isEqualTo(0);
@@ -134,11 +130,10 @@ class PhenotypeQueryServiceTest extends AbstractJpaTest {
     String id = dataSources.get(0);
     assertThat(queryService.getDataAdapterConfig("invalid")).isNotPresent();
     assertThat(queryService.getDataAdapterConfig(id))
-        .satisfies(
-            a -> {
-              assertThat(a).isPresent();
-              assertThat(a.get().getId()).isEqualTo(id);
-            });
+        .satisfies(a -> {
+          assertThat(a).isPresent();
+          assertThat(a.get().getId()).isEqualTo(id);
+        });
   }
 
   @Test

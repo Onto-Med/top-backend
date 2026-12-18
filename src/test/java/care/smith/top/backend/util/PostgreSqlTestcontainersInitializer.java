@@ -1,24 +1,21 @@
 package care.smith.top.backend.util;
 
-import org.junit.jupiter.api.extension.AfterAllCallback;
-import org.junit.jupiter.api.extension.ExtensionContext;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 public class PostgreSqlTestcontainersInitializer
-    implements ApplicationContextInitializer<ConfigurableApplicationContext>, AfterAllCallback {
-  PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine");
-
-  @Override
-  public void afterAll(ExtensionContext context) throws Exception {
-    if (postgres != null) postgres.stop();
+    implements ApplicationContextInitializer<ConfigurableApplicationContext> {
+  static PostgreSQLContainer<?> startPostgres() {
+    PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine");
+    postgres.start();
+    return postgres;
   }
 
   @Override
   public void initialize(ConfigurableApplicationContext applicationContext) {
-    postgres.start();
+    PostgreSQLContainer<?> postgres = SharedTestcontainers.postgres();
 
     TestPropertyValues.of(
             "spring.datasource.url=" + postgres.getJdbcUrl(),

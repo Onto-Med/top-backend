@@ -215,34 +215,30 @@ public class EntityApiDelegateImpl implements EntityApiDelegate {
     if (purpose == null || purpose.equals(Purpose.IMPORT)) {
       formats.addAll(
           entityService.getPhenotypeImporterImplementations().stream()
-              .map(
-                  c -> {
-                    Converter format =
-                        new Converter().id(c.getSimpleName()).purpose(Purpose.IMPORT);
-                    try {
-                      PhenotypeImporter instance = c.getConstructor().newInstance();
-                      format.setFileExtension(instance.getFileExtension());
-                    } catch (Exception ignored) {
-                    }
-                    return format;
-                  })
+              .map(c -> {
+                Converter format = new Converter().id(c.getSimpleName()).purpose(Purpose.IMPORT);
+                try {
+                  PhenotypeImporter instance = c.getConstructor().newInstance();
+                  format.setFileExtension(instance.getFileExtension());
+                } catch (Exception ignored) {
+                }
+                return format;
+              })
               .collect(Collectors.toList()));
     }
 
     if (purpose == null || purpose.equals(Purpose.EXPORT)) {
       formats.addAll(
           entityService.getPhenotypeExporterImplementations().stream()
-              .map(
-                  c -> {
-                    Converter format =
-                        new Converter().id(c.getSimpleName()).purpose(Purpose.EXPORT);
-                    try {
-                      PhenotypeExporter instance = c.getConstructor().newInstance();
-                      format.setFileExtension(instance.getFileExtension());
-                    } catch (Exception ignored) {
-                    }
-                    return format;
-                  })
+              .map(c -> {
+                Converter format = new Converter().id(c.getSimpleName()).purpose(Purpose.EXPORT);
+                try {
+                  PhenotypeExporter instance = c.getConstructor().newInstance();
+                  format.setFileExtension(instance.getFileExtension());
+                } catch (Exception ignored) {
+                }
+                return format;
+              })
               .collect(Collectors.toList()));
     }
 

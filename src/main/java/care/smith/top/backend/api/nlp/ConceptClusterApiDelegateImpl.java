@@ -7,10 +7,13 @@ import care.smith.top.backend.service.nlp.ConceptClusterService;
 import care.smith.top.backend.service.nlp.DocumentService;
 import care.smith.top.backend.util.ApiModelMapper;
 import care.smith.top.model.*;
+import care.smith.top.top_document_query.adapter.DocumentReference;
 import care.smith.top.top_document_query.adapter.TextAdapter;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.*;
 import java.util.logging.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +23,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate {
   private final Logger LOGGER = Logger.getLogger(ConceptClusterApiDelegateImpl.class.getName());
+  @Autowired private HttpServletRequest request;
   private final ConceptClusterService conceptClusterService;
   private final DocumentService documentService;
 
@@ -31,12 +35,22 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
 
   @Override
   public ResponseEntity<ConceptClusterPage> getConceptClusterByDocumentId(
-      String documentId, String dataSource, List<String> include, Integer page) {
-    Document document;
+      String documentId,
+      String dataSource,
+      String index,
+      List<String> include,
+      String corpusId,
+      Integer page) {
+    DocumentSelection.requireScalar(request, "index", index);
+    DocumentSelection.requireScalar(request, "corpusId", corpusId);
+    DocumentReference reference;
     String finalDataSource = stringConformity(dataSource);
     try {
       TextAdapter adapter = documentService.getAdapterForDataSource(finalDataSource);
-      document = adapter.getDocumentById(documentId, true).orElseThrow();
+      reference = new DocumentReference(adapter.getConfig().getId(), index, documentId);
+      adapter.getDocument(reference, true).orElseThrow();
+    } catch (IllegalArgumentException e) {
+      throw new InvalidDocumentSelectionException(e.getMessage());
     } catch (InstantiationException e) {
       LOGGER.severe("The text adapter '" + finalDataSource + "' could not be initialized.");
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -50,7 +64,7 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
     }
     return ResponseEntity.ok(
         ApiModelMapper.toConceptClusterPage(
-            conceptClusterService.conceptsByDocumentId(document.getId(), finalDataSource, page)));
+            conceptClusterService.conceptsByDocumentId(reference, corpusId, page)));
   }
 
   @Override
@@ -123,20 +137,27 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
     TextAdapter adapter;
 
     try {
-      adapter = documentService.getAdapterForDataSource(finalPipelineId);
-    } catch (InstantiationException e) {
-      String message = "No text adapter for '" + finalPipelineId + "' could be initialized.";
+      adapter =
+          documentService.getAdapterForDataSource(
+              conceptClusterService.getServerInputBinding(finalPipelineId).dataSourceId());
+    } catch (InstantiationException | RuntimeException e) {
+      String message = "Cannot import pipeline '" + finalPipelineId + "': " + e.getMessage();
       LOGGER.severe(message);
       response.status(PipelineResponseStatus.FAILED).response(message);
       return ResponseEntity.of(Optional.of(response));
     }
 
     if (!conceptClusterService.conceptClusterProcessesContainsKey(finalPipelineId)) {
-      conceptClusterService.addToClusterProcesses(
-          finalPipelineId,
-          conceptClusterService
-              .createSpecificGraphsInNeo4j(finalPipelineId, conceptClusterCreationDef, adapter)
-              .getRight());
+      try {
+        conceptClusterService.addToClusterProcesses(
+            finalPipelineId,
+            conceptClusterService
+                .createSpecificGraphsInNeo4j(finalPipelineId, conceptClusterCreationDef, adapter)
+                .getRight());
+      } catch (RuntimeException e) {
+        return ResponseEntity.ok(
+            response.status(PipelineResponseStatus.FAILED).response(e.getMessage()));
+      }
       response
           .status(PipelineResponseStatus.RUNNING)
           .response("Started Concept Clusters creation ...");
@@ -163,6 +184,10 @@ public class ConceptClusterApiDelegateImpl implements ConceptclusterApiDelegate 
           .status(PipelineResponseStatus.RUNNING)
           .response("Concept Clusters creation is still running ...");
     } else {
+      String failure = conceptClusterService.getImportFailure(pipelineId);
+      if (failure != null) {
+        return response.status(PipelineResponseStatus.FAILED).response(failure);
+      }
       response
           .status(PipelineResponseStatus.SUCCESSFUL)
           .response("Finished Concept Cluster creation for this process.");

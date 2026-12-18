@@ -41,9 +41,8 @@ public class SecurityConfiguration {
         .cors(Customizer.withDefaults())
         .csrf(csrf -> csrf.disable())
         .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
-        .oauth2ResourceServer(
-            server ->
-                server.jwt(new JwtResourceServerCustomizer(this.customAuthenticationProvider)))
+        .oauth2ResourceServer(server ->
+            server.jwt(new JwtResourceServerCustomizer(this.customAuthenticationProvider)))
         .build();
   }
 

@@ -115,10 +115,8 @@ public class QueryApiDelegateImpl implements QueryApiDelegate {
     OrganisationDao organisation =
         organisationRepository
             .findById(organisationId)
-            .orElseThrow(
-                () ->
-                    new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Organisation does not exist."));
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation does not exist."));
     try {
       BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream()));
       DataImport.getInstance(

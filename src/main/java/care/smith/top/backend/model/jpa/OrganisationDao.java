@@ -144,10 +144,9 @@ public class OrganisationDao {
     } else {
       Optional<OrganisationMembershipDao> membership =
           getMembers().stream().filter(m -> m.getUser().getId().equals(user.getId())).findFirst();
-      membership.ifPresent(
-          organisationMembershipDao ->
-              organisation.setPermission(
-                  Permission.toApiModel(organisationMembershipDao.getPermission())));
+      membership.ifPresent(organisationMembershipDao ->
+          organisation.setPermission(
+              Permission.toApiModel(organisationMembershipDao.getPermission())));
     }
     return organisation;
   }

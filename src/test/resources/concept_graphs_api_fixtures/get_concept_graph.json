@@ -41,6 +41,11 @@
       "documents": [
         {
           "id":"66cbfac2-d992-4a16-9c4f-f832ac913580",
+          "reference": {
+            "dataSourceId":"exampledatasource",
+            "index":"index",
+            "documentId":"66cbfac2-d992-4a16-9c4f-f832ac913580"
+          },
           "offsets": [
             [287,301]
           ]
@@ -53,6 +58,11 @@
       "documents": [
         {
           "id":"66cbfac2-d992-4a16-9c4f-f832ac913580",
+          "reference": {
+            "dataSourceId":"exampledatasource",
+            "index":"index",
+            "documentId":"66cbfac2-d992-4a16-9c4f-f832ac913580"
+          },
           "offsets": [
             [421,450]
           ]
@@ -65,6 +75,11 @@
       "documents": [
         {
           "id":"66cbfac2-d992-4a16-9c4f-f832ac913580",
+          "reference": {
+            "dataSourceId":"exampledatasource",
+            "index":"index",
+            "documentId":"66cbfac2-d992-4a16-9c4f-f832ac913580"
+          },
           "offsets": [
             [7417,7438]
           ]

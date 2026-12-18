@@ -37,10 +37,9 @@ public class DocumentRepresentation {
       Integer tagPriority) {
     this.document = document;
     Integer hash = (startTag + endTag).hashCode();
-    documentOffsets.forEach(
-        offset ->
-            offsetHighlightMap.put(
-                hash, new HashMap<>(Map.of(offset, new Tag(startTag, endTag, tagPriority)))));
+    documentOffsets.forEach(offset ->
+        offsetHighlightMap.put(
+            hash, new HashMap<>(Map.of(offset, new Tag(startTag, endTag, tagPriority)))));
   }
 
   public Document getDocument() {
@@ -52,10 +51,10 @@ public class DocumentRepresentation {
     Integer hash = (startTag + endTag).hashCode();
     for (Integer key : List.copyOf(offsetHighlightMap.keySet())) {
       if (offsetHighlightMap.get(key).containsKey(offset)) {
-        offsetHighlightMap.get(key).remove(offset);
+        boolean exact = offsetHighlightMap.get(key).remove(offset).exact;
         if (offsetHighlightMap.get(key).isEmpty()) offsetHighlightMap.remove(key);
         offsetHighlightMap.put(
-            hash, new HashMap<>(Map.of(offset, new Tag(startTag, endTag, tagPriority))));
+            hash, new HashMap<>(Map.of(offset, new Tag(startTag, endTag, tagPriority, exact))));
       }
     }
     return this;
@@ -68,18 +67,25 @@ public class DocumentRepresentation {
 
   public DocumentRepresentation addHighlightForOffset(
       DocumentOffset offset, String startTag, String endTag, Integer tagPriority) {
+    return addHighlightForOffset(offset, startTag, endTag, tagPriority, false);
+  }
+
+  private DocumentRepresentation addHighlightForOffset(
+      DocumentOffset offset, String startTag, String endTag, Integer tagPriority, boolean exact) {
     for (Integer key : List.copyOf(offsetHighlightMap.keySet())) {
-      if (offsetHighlightMap.containsKey(key) && offsetHighlightMap.get(key).containsKey(offset)) {
-        return this;
+      Tag existing = offsetHighlightMap.get(key).get(offset);
+      if (existing != null) {
+        // Caller offsets retain their legacy semantics even if graph coordinates coincide.
+        // Otherwise preserve the existing first-highlight-wins duplicate behavior.
+        if (exact || !existing.exact) return this;
+        offsetHighlightMap.get(key).remove(offset);
+        if (offsetHighlightMap.get(key).isEmpty()) offsetHighlightMap.remove(key);
       }
     }
     Integer hash = (startTag + endTag).hashCode();
-    if (offsetHighlightMap.containsKey(hash)) {
-      offsetHighlightMap.get(hash).put(offset, new Tag(startTag, endTag, tagPriority));
-    } else {
-      offsetHighlightMap.put(
-          hash, new HashMap<>(Map.of(offset, new Tag(startTag, endTag, tagPriority))));
-    }
+    offsetHighlightMap
+        .computeIfAbsent(hash, ignored -> new HashMap<>())
+        .put(offset, new Tag(startTag, endTag, tagPriority, exact));
     return this;
   }
 
@@ -99,12 +105,11 @@ public class DocumentRepresentation {
 
   public DocumentRepresentation addHighlightForOffsetsFromString(
       Iterable<String> offsets, String delimiter, Integer tagPriority) {
-    offsets.forEach(
-        off -> {
-          DocumentOffset offset = DocumentOffset.of(off, delimiter);
-          if (offset != null)
-            addHighlightForOffset(offset, defaultStartTag, defaultEndTag, tagPriority);
-        });
+    offsets.forEach(off -> {
+      DocumentOffset offset = DocumentOffset.of(off, delimiter);
+      if (offset != null)
+        addHighlightForOffset(offset, defaultStartTag, defaultEndTag, tagPriority);
+    });
     return this;
   }
 
@@ -130,11 +135,35 @@ public class DocumentRepresentation {
     return addHighlightForOffsetsFromDocumentOffsets(offsets, startTag, endTag, 0);
   }
 
+  /**
+   * Graph offsets are half-open code-point positions in the unchanged original text.
+   * Caller-provided string offsets retain their existing UTF-16/legacy correction behavior.
+   */
+  public DocumentRepresentation addHighlightForCodePointOffsets(
+      Iterable<DocumentOffset> offsets, String startTag, String endTag, Integer tagPriority) {
+    String text = document.getText();
+    int length = text.codePointCount(0, text.length());
+    offsets.forEach(offset -> {
+      int begin = offset.getBegin();
+      int end = offset.getEnd();
+      if (begin < 0 || end < begin || end > length) {
+        throw new IllegalArgumentException("Graph offset is outside original document text");
+      }
+      if (begin == end) return;
+      DocumentOffset utf16 =
+          new DocumentOffset(text.offsetByCodePoints(0, begin), text.offsetByCodePoints(0, end));
+      addHighlightForOffset(utf16, startTag, endTag, tagPriority, true);
+    });
+    return this;
+  }
+
   public Document buildDocument() {
     String highlightedText =
         hasHighlightedText() ? buildTextWithHighlights() : getDocument().getText();
     return new Document()
         .id(getDocument().getId())
+        .reference(getDocument().getReference())
+        .label(getDocument().getLabel())
         .name(getDocument().getName())
         .score(getDocument().getScore())
         .text(getDocument().getText())
@@ -147,16 +176,20 @@ public class DocumentRepresentation {
     ArrayList<Map.Entry<DocumentOffset, Tag>> allOffsets =
         offsetHighlightMap.values().stream()
             .flatMap(m -> m.entrySet().stream())
-            .map(e -> correctOffsets(e, getDocument().getText()))
+            .map(e -> {
+              Map.Entry<DocumentOffset, Tag> copy =
+                  new AbstractMap.SimpleEntry<>(
+                      new DocumentOffset(e.getKey().getBegin(), e.getKey().getEnd()), e.getValue());
+              return e.getValue().exact ? copy : correctOffsets(copy, getDocument().getText());
+            })
             .sorted(Map.Entry.comparingByKey(Comparator.reverseOrder()))
             .collect(Collectors.toCollection(ArrayList::new));
     filterAndAdjustOffsets(allOffsets);
     StringBuilder textBuilder = new StringBuilder(getDocument().getText());
-    allOffsets.forEach(
-        entry -> {
-          textBuilder.insert(entry.getKey().getEnd(), entry.getValue().getEndTag());
-          textBuilder.insert(entry.getKey().getBegin(), entry.getValue().getStartTag());
-        });
+    allOffsets.forEach(entry -> {
+      textBuilder.insert(entry.getKey().getEnd(), entry.getValue().getEndTag());
+      textBuilder.insert(entry.getKey().getBegin(), entry.getValue().getStartTag());
+    });
 
     return textBuilder.toString();
   }
@@ -262,18 +295,22 @@ public class DocumentRepresentation {
     private String startTag;
     private String endTag;
     private Integer priority;
+    private final boolean exact;
 
     @SuppressWarnings("unused")
     public Tag(String startTag, String endTag) {
-      this.startTag = startTag;
-      this.endTag = endTag;
-      this.priority = 0;
+      this(startTag, endTag, 0);
     }
 
     public Tag(String startTag, String endTag, Integer priority) {
+      this(startTag, endTag, priority, false);
+    }
+
+    private Tag(String startTag, String endTag, Integer priority, boolean exact) {
       this.startTag = startTag;
       this.endTag = endTag;
       this.priority = priority;
+      this.exact = exact;
     }
 
     public String getStartTag() {
