@@ -1,6 +1,7 @@
 package care.smith.top.backend.service.nlp;
 
 import care.smith.top.model.RAGAnswer;
+import care.smith.top.model.RAGFilter;
 import care.smith.top.model.RAGStatus;
 import care.smith.top.top_document_query.concept_graphs_api.RAGManager;
 import care.smith.top.top_document_query.util.NLPUtils;
@@ -38,9 +39,9 @@ public class RAGService {
     return ragManager.poseQuestion(finalProcess, question);
   }
 
-  public RAGAnswer poseQuestionWithFilter(String process, String question, String[] docIds) {
+  public RAGAnswer poseQuestionWithFilter(String process, String question, RAGFilter filter) {
     String finalProcess = NLPUtils.stringConformity(process);
-    return ragManager.poseQuestion(finalProcess, question, docIds);
+    return ragManager.poseQuestion(finalProcess, question, filter);
   }
 
   public RAGStatus getStatus(String process) {

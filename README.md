@@ -119,6 +119,29 @@ phrases from a document source (either via upload or an external data/document s
 These graphs in turn are then represented as `concept nodes`, `phrase nodes` and `document nodes` on a Neo4j cluster
 where they serve as a way to search/explore documents.  
 
+### RAG request boundary
+
+`GET /api/document/rag/question?process=...&q=...` questions the corpus. POST to the same
+route accepts only the modern typed scope body: `{"scope":"corpus"}` or
+`{"scope":"documents","documentReferences":[]}` (or exact `dataSourceId`, `index`,
+`documentId` references). There is no legacy ID fallback. Questions and identities are not
+trimmed or rewritten. Answers retain typed scope, retrieval outcome and passage citations.
+
+RAG POST JSON is validated before DTO binding: closed root, strict string types, no duplicate
+keys or trailing JSON, and a 2 MiB body limit. Corpus forbids the references property, even
+null; documents requires a non-null array. Reference extension fields remain permitted.
+JSON charset declarations must be absent or UTF-8 so validation and binding preserve exact identities.
+Question query keys are only `process` and `q`, each once; GET rejects restriction bodies and
+content types. Invalid ingress returns safe `ErrorResponse` JSON (400; oversized bodies 413).
+DQ validation/capability/response/transport failures map to 400/409/502/502; genuine known
+upstream HTTP errors retain their status, including malformed-status 404, without exposing
+upstream text or request details. Unsupported POST media types use standard 415 handling.
+
+DQ performs the existing per-documents-request capability preflight and CG binding/response
+checks; the backend adds no preflight, binding lookup or capability rewrite. The technical
+capability flag is not proof of actor permission. Existing endpoint security, authorization
+policy, configuration behavior and global CG routing remain unchanged.
+
 ## Plugins
 
 Any plugin you want to provide must be a member of the package `care.smith.top`.
